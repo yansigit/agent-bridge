@@ -200,6 +200,60 @@ func (c *Client) SendMessage(ctx context.Context, agentID, sessionID, text, mess
 	}, nil
 }
 
+// GetSendStatus calls GrokBotService/GetGrokBotSendStatus.
+func (c *Client) GetSendStatus(ctx context.Context, agentID, sessionID, messageID string) (SendStatus, error) {
+	req := GetSendStatusRequest{
+		AgentID:   agentID,
+		MessageID: messageID,
+		SessionID: sessionID,
+	}
+	raw, err := c.RPC.Unary(ctx, ServiceGrokBot, "GetGrokBotSendStatus", req.MarshalProto())
+	if err != nil {
+		return SendStatus{}, err
+	}
+	st, err := unmarshalGetSendStatusResponse(raw)
+	if err != nil {
+		return SendStatus{}, err
+	}
+	st.MessageID = messageID
+	st.AgentID = agentID
+	st.SessionID = sessionID
+	return st, nil
+}
+
+// ListUserComputers calls GrokBotService/ListGrokBotUserComputers.
+func (c *Client) ListUserComputers(ctx context.Context) ([]UserComputerPresence, error) {
+	raw, err := c.RPC.Unary(ctx, ServiceGrokBot, "ListGrokBotUserComputers", nil)
+	if err != nil {
+		return nil, err
+	}
+	return unmarshalListUserComputersResponse(raw)
+}
+
+// GetSandBoxRunState calls GrokBotService/GetSandBoxRunState (read-only).
+func (c *Client) GetSandBoxRunState(ctx context.Context) (SandBoxRunStateResult, error) {
+	raw, err := c.RPC.Unary(ctx, ServiceGrokBot, "GetSandBoxRunState", nil)
+	if err != nil {
+		return SandBoxRunStateResult{}, err
+	}
+	return unmarshalGetSandBoxRunStateResponse(raw)
+}
+
+// EnsureSandBox calls GrokBotService/EnsureSandBox.
+// When wake is false, EnsureSandBoxRequest is sent without wake=true, matching desktop.py.
+func (c *Client) EnsureSandBox(ctx context.Context, wake bool) (SandBoxInfo, error) {
+	var req EnsureSandBoxRequest
+	if wake {
+		v := true
+		req.Wake = &v
+	}
+	raw, err := c.RPC.Unary(ctx, ServiceGrokBot, "EnsureSandBox", req.MarshalProto())
+	if err != nil {
+		return SandBoxInfo{}, err
+	}
+	return unmarshalEnsureSandBoxResponse(raw)
+}
+
 // ListTranscriptEntries calls GrokBotService/ListGrokBotTranscriptEntries
 // and fetches any omitted bodies via GrokBotService/PresignSandBoxStoreReads.
 func (c *Client) ListTranscriptEntries(ctx context.Context, agentID, sessionID string, limit uint32, beforeSeq *uint64) (TranscriptPage, error) {

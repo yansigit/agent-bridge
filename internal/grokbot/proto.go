@@ -3,6 +3,8 @@
 package grokbot
 
 import (
+	"strconv"
+
 	"gbot-go/internal/wire"
 )
 
@@ -30,6 +32,19 @@ const (
 	DeliveryAcceptedTemporal uint64 = 2
 	DeliveryDuplicate        uint64 = 3
 	DeliveryRefused          uint64 = 4
+
+	SendStatusUnspecified       uint64 = 0
+	SendStatusNotFound          uint64 = 1
+	SendStatusAccepted          uint64 = 2
+	SendStatusRejected          uint64 = 3
+	SendStatusPending           uint64 = 4
+	SendStatusUnknownDurability uint64 = 5
+
+	SandBoxRunStateUnspecified uint64 = 0
+	SandBoxRunStateAbsent      uint64 = 1
+	SandBoxRunStateHibernated  uint64 = 2
+	SandBoxRunStateRunning     uint64 = 3
+	SandBoxRunStateStarting    uint64 = 4
 )
 
 func agentKindName(v uint64) string {
@@ -78,6 +93,42 @@ func deliveryName(v uint64) string {
 		return "UNSPECIFIED"
 	default:
 		return ""
+	}
+}
+
+func sendStatusName(v uint64) string {
+	switch v {
+	case SendStatusUnspecified:
+		return "UNSPECIFIED"
+	case SendStatusNotFound:
+		return "NOT_FOUND"
+	case SendStatusAccepted:
+		return "ACCEPTED"
+	case SendStatusRejected:
+		return "REJECTED"
+	case SendStatusPending:
+		return "PENDING"
+	case SendStatusUnknownDurability:
+		return "UNKNOWN_DURABILITY"
+	default:
+		return strconv.FormatUint(v, 10)
+	}
+}
+
+func sandBoxRunStateName(v uint64) string {
+	switch v {
+	case SandBoxRunStateUnspecified:
+		return "UNSPECIFIED"
+	case SandBoxRunStateAbsent:
+		return "ABSENT"
+	case SandBoxRunStateHibernated:
+		return "HIBERNATED"
+	case SandBoxRunStateRunning:
+		return "RUNNING"
+	case SandBoxRunStateStarting:
+		return "STARTING"
+	default:
+		return strconv.FormatUint(v, 10)
 	}
 }
 
@@ -440,6 +491,314 @@ func unmarshalPresignReadsResponse(data []byte) ([]SandBoxStoreReadInstruction, 
 				return err
 			}
 			out = append(out, inst)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// GetSendStatusRequest maps to aiserver.v1.GetGrokBotSendStatusRequest.
+type GetSendStatusRequest struct {
+	AgentID   string
+	MessageID string
+	SessionID string
+}
+
+func (r GetSendStatusRequest) MarshalProto() []byte {
+	var b []byte
+	b = wire.AppendStringField(b, 1, r.AgentID)
+	b = wire.AppendStringField(b, 2, r.MessageID)
+	b = wire.AppendStringField(b, 3, r.SessionID)
+	return b
+}
+
+// SendStatus maps to aiserver.v1.GetGrokBotSendStatusResponse.
+type SendStatus struct {
+	MessageID     string `json:"message_id"`
+	AgentID       string `json:"agent_id,omitempty"`
+	SessionID     string `json:"session_id,omitempty"`
+	State         string `json:"state"`
+	StatusCode    uint64 `json:"status_code"`
+	EchoEntryID   string `json:"echo_entry_id,omitempty"`
+	RejectionCode string `json:"rejection_code,omitempty"`
+	AcceptedAtMs  int64  `json:"accepted_at_ms,omitempty"`
+}
+
+func unmarshalGetSendStatusResponse(data []byte) (SendStatus, error) {
+	out := SendStatus{
+		State: sendStatusName(SendStatusUnspecified),
+	}
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeVarint {
+				out.StatusCode = f.Varint
+				out.State = sendStatusName(f.Varint)
+			}
+		case 2:
+			if f.WireType == wire.TypeBytes {
+				out.EchoEntryID = string(f.Bytes)
+			}
+		case 3:
+			if f.WireType == wire.TypeBytes {
+				out.RejectionCode = string(f.Bytes)
+			}
+		case 4:
+			if f.WireType == wire.TypeVarint {
+				out.AcceptedAtMs = int64(f.Varint)
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// UserComputerCapabilities maps to aiserver.v1.GrokBotUserComputerCapabilities.
+type UserComputerCapabilities struct {
+	MessagesOp           *bool  `json:"messages_op,omitempty"`
+	MessagesOpGeneration *int32 `json:"messages_op_generation,omitempty"`
+	LocalStandingGrants  *bool  `json:"local_standing_grants,omitempty"`
+}
+
+// UserComputerHello maps to aiserver.v1.GrokBotUserComputerHello.
+type UserComputerHello struct {
+	Label               string                    `json:"label,omitempty"`
+	LocalRoot           string                    `json:"local_root,omitempty"`
+	TerminalsFolder     string                    `json:"terminals_folder,omitempty"`
+	Standing            string                    `json:"standing,omitempty"`
+	Supervised          bool                      `json:"supervised"`
+	Variant             string                    `json:"variant,omitempty"`
+	ServerAuthoritative bool                      `json:"server_authoritative"`
+	Capabilities        *UserComputerCapabilities `json:"capabilities,omitempty"`
+}
+
+// UserComputerPresence maps to aiserver.v1.GrokBotUserComputerPresence.
+type UserComputerPresence struct {
+	MachineID    string             `json:"machine_id"`
+	Hello        *UserComputerHello `json:"hello,omitempty"`
+	LastSeenAtMs int64              `json:"last_seen_at_ms,omitempty"`
+}
+
+func unmarshalUserComputerCapabilities(data []byte) (UserComputerCapabilities, error) {
+	var c UserComputerCapabilities
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeVarint {
+				v := f.Varint != 0
+				c.MessagesOp = &v
+			}
+		case 2:
+			if f.WireType == wire.TypeVarint {
+				v := int32(f.Varint)
+				c.MessagesOpGeneration = &v
+			}
+		case 3:
+			if f.WireType == wire.TypeVarint {
+				v := f.Varint != 0
+				c.LocalStandingGrants = &v
+			}
+		}
+		return nil
+	})
+	return c, err
+}
+
+func unmarshalUserComputerHello(data []byte) (UserComputerHello, error) {
+	var h UserComputerHello
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeBytes {
+				h.Label = string(f.Bytes)
+			}
+		case 2:
+			if f.WireType == wire.TypeBytes {
+				h.LocalRoot = string(f.Bytes)
+			}
+		case 3:
+			if f.WireType == wire.TypeBytes {
+				h.TerminalsFolder = string(f.Bytes)
+			}
+		case 4:
+			if f.WireType == wire.TypeBytes {
+				h.Standing = string(f.Bytes)
+			}
+		case 5:
+			if f.WireType == wire.TypeVarint {
+				h.Supervised = f.Varint != 0
+			}
+		case 6:
+			if f.WireType == wire.TypeBytes {
+				h.Variant = string(f.Bytes)
+			}
+		case 7:
+			if f.WireType == wire.TypeVarint {
+				h.ServerAuthoritative = f.Varint != 0
+			}
+		case 8:
+			if f.WireType == wire.TypeBytes {
+				c, err := unmarshalUserComputerCapabilities(f.Bytes)
+				if err != nil {
+					return err
+				}
+				h.Capabilities = &c
+			}
+		}
+		return nil
+	})
+	return h, err
+}
+
+func unmarshalUserComputerPresence(data []byte) (UserComputerPresence, error) {
+	var p UserComputerPresence
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeBytes {
+				p.MachineID = string(f.Bytes)
+			}
+		case 2:
+			if f.WireType == wire.TypeBytes {
+				h, err := unmarshalUserComputerHello(f.Bytes)
+				if err != nil {
+					return err
+				}
+				p.Hello = &h
+			}
+		case 3:
+			if f.WireType == wire.TypeVarint {
+				p.LastSeenAtMs = int64(f.Varint)
+			}
+		}
+		return nil
+	})
+	return p, err
+}
+
+func unmarshalListUserComputersResponse(data []byte) ([]UserComputerPresence, error) {
+	var out []UserComputerPresence
+	err := wire.Decode(data, func(f wire.Field) error {
+		if f.Num == 1 && f.WireType == wire.TypeBytes {
+			p, err := unmarshalUserComputerPresence(f.Bytes)
+			if err != nil {
+				return err
+			}
+			out = append(out, p)
+		}
+		return nil
+	})
+	return out, err
+}
+
+// SandBoxRunStateResult maps to aiserver.v1.GetSandBoxRunStateResponse.
+type SandBoxRunStateResult struct {
+	RunState             string `json:"run_state"`
+	RunStateCode         uint64 `json:"run_state_code"`
+	ImageUpdateAvailable *bool  `json:"image_update_available,omitempty"`
+}
+
+func unmarshalGetSandBoxRunStateResponse(data []byte) (SandBoxRunStateResult, error) {
+	out := SandBoxRunStateResult{
+		RunState: sandBoxRunStateName(SandBoxRunStateUnspecified),
+	}
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeVarint {
+				out.RunStateCode = f.Varint
+				out.RunState = sandBoxRunStateName(f.Varint)
+			}
+		case 2:
+			if f.WireType == wire.TypeVarint {
+				v := f.Varint != 0
+				out.ImageUpdateAvailable = &v
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// EnsureSandBoxRequest maps to aiserver.v1.EnsureSandBoxRequest.
+type EnsureSandBoxRequest struct {
+	Wake *bool
+}
+
+func (r EnsureSandBoxRequest) MarshalProto() []byte {
+	var b []byte
+	if r.Wake != nil {
+		b = wire.AppendOptionalBoolField(b, 2, *r.Wake)
+	}
+	return b
+}
+
+// SandBoxInfo maps to the non-credential fields of aiserver.v1.EnsureSandBoxResponse.
+// Sensitive token fields (network_token, exec_daemon_auth_token, gateway_token) are intentionally omitted.
+type SandBoxInfo struct {
+	RunState             string `json:"run_state"`
+	RunStateCode         uint64 `json:"run_state_code"`
+	Cluster              string `json:"cluster,omitempty"`
+	TenantID             string `json:"tenant_id,omitempty"`
+	PodID                string `json:"pod_id,omitempty"`
+	VNCURL               string `json:"vnc_url,omitempty"`
+	ExecDaemonURL        string `json:"exec_daemon_url,omitempty"`
+	GatewayURL           string `json:"gateway_url,omitempty"`
+	ForkVNCBaseURL       string `json:"fork_vnc_base_url,omitempty"`
+	TerminalsFolder      string `json:"terminals_folder,omitempty"`
+	ImageUpdateAvailable *bool  `json:"image_update_available,omitempty"`
+}
+
+func unmarshalEnsureSandBoxResponse(data []byte) (SandBoxInfo, error) {
+	out := SandBoxInfo{
+		RunState: sandBoxRunStateName(SandBoxRunStateUnspecified),
+	}
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeBytes {
+				out.Cluster = string(f.Bytes)
+			}
+		case 2:
+			if f.WireType == wire.TypeBytes {
+				out.TenantID = string(f.Bytes)
+			}
+		case 3:
+			if f.WireType == wire.TypeBytes {
+				out.PodID = string(f.Bytes)
+			}
+		// Fields 4 (network_token), 5 (exec_daemon_auth_token), 11 (gateway_token)
+		// are intentionally not stored or exposed.
+		case 6:
+			if f.WireType == wire.TypeBytes {
+				out.ExecDaemonURL = string(f.Bytes)
+			}
+		case 7:
+			if f.WireType == wire.TypeBytes {
+				out.VNCURL = string(f.Bytes)
+			}
+		case 8:
+			if f.WireType == wire.TypeBytes {
+				out.TerminalsFolder = string(f.Bytes)
+			}
+		case 9:
+			if f.WireType == wire.TypeVarint {
+				v := f.Varint != 0
+				out.ImageUpdateAvailable = &v
+			}
+		case 10:
+			if f.WireType == wire.TypeBytes {
+				out.GatewayURL = string(f.Bytes)
+			}
+		case 12:
+			if f.WireType == wire.TypeBytes {
+				out.ForkVNCBaseURL = string(f.Bytes)
+			}
+		case 13:
+			if f.WireType == wire.TypeVarint {
+				out.RunStateCode = f.Varint
+				out.RunState = sandBoxRunStateName(f.Varint)
+			}
 		}
 		return nil
 	})

@@ -95,6 +95,12 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runThread(ctx, args[1:], opts)
 	case "watch":
 		return runWatch(ctx, args[1:], opts)
+	case "status":
+		return runStatus(ctx, args[1:], opts)
+	case "computers":
+		return runComputers(ctx, args[1:], opts)
+	case "sandbox":
+		return runSandbox(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", args[0])
 		printUsage(opts.stderr())
@@ -111,6 +117,9 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  send <bot-name> <message>     Send a message to a bot (fire-and-forget)")
 	fmt.Fprintln(w, "  thread <bot-name>             Print recent messages in a bot's thread")
 	fmt.Fprintln(w, "  watch                         Poll bot transcripts for new messages")
+	fmt.Fprintln(w, "  status <message-id>           Check delivery status of a sent message")
+	fmt.Fprintln(w, "  computers                     List user computers registered on the account")
+	fmt.Fprintln(w, "  sandbox <bot-name>            Inspect read-only sandbox state for a bot")
 }
 
 func runLogin(ctx context.Context, args []string, opts Options) int {
