@@ -164,6 +164,8 @@ type Agent struct {
 	Name             string       `json:"name"`
 	Description      string       `json:"description,omitempty"`
 	Title            string       `json:"title,omitempty"`
+	AvatarShape      string       `json:"avatar_shape,omitempty"`
+	AvatarColor      string       `json:"avatar_color,omitempty"`
 	Harness          string       `json:"harness,omitempty"`
 	Role             string       `json:"role,omitempty"`
 	Kind             string       `json:"kind,omitempty"`
@@ -211,6 +213,10 @@ func unmarshalAgent(data []byte) (Agent, error) {
 			a.Description = string(f.Bytes)
 		case 5:
 			a.Title = string(f.Bytes)
+		case 6:
+			a.AvatarShape = string(f.Bytes)
+		case 7:
+			a.AvatarColor = string(f.Bytes)
 		case 10:
 			a.CreatedAtMs = int64(f.Varint)
 		case 11:
@@ -271,11 +277,12 @@ func unmarshalListAgentsResponse(data []byte) ([]Agent, error) {
 
 // Session maps to aiserver.v1.GrokBotAgentSession.
 type Session struct {
-	AgentID     string
-	SessionID   string
-	Kind        string
-	CreatedAtMs int64
-	UpdatedAtMs int64
+	AgentID          string `json:"agent_id"`
+	SessionID        string `json:"session_id"`
+	Kind             string `json:"kind"`
+	CreatedAtMs      int64  `json:"created_at_ms,omitempty"`
+	UpdatedAtMs      int64  `json:"updated_at_ms,omitempty"`
+	LastActivityAtMs *int64 `json:"last_activity_at_ms,omitempty"`
 }
 
 func marshalListSessionsRequest(agentID string) []byte {
@@ -296,6 +303,9 @@ func unmarshalSession(data []byte) (Session, error) {
 			s.CreatedAtMs = int64(f.Varint)
 		case 5:
 			s.UpdatedAtMs = int64(f.Varint)
+		case 6:
+			v := int64(f.Varint)
+			s.LastActivityAtMs = &v
 		}
 		return nil
 	})

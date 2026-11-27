@@ -193,6 +193,7 @@ func TestCLIGlobalAccountFlagAndEnvOrder(t *testing.T) {
 		Backend:      srv.URL,
 		HTTPClient:   srv.Client(),
 		AccountsPath: accPath,
+		ConfigPath:   filepath.Join(dir, "config.json"),
 		Stdout:       &out,
 		Stderr:       &errBuf,
 	}
@@ -328,6 +329,7 @@ func TestCLIWatchPerAccountIsolationAndMigration(t *testing.T) {
 		Backend:        srv.URL,
 		HTTPClient:     srv.Client(),
 		AccountsPath:   accPath,
+		ConfigPath:     filepath.Join(dir, "config.json"),
 		WatchStatePath: statePath,
 		Stdout:         &out,
 		Stderr:         &errBuf,

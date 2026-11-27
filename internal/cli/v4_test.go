@@ -412,6 +412,7 @@ func TestCLIWatchStreamReconnectAndCancel(t *testing.T) {
 	go func() {
 		done <- Run(ctx, []string{"watch", "--stream"}, Options{
 			Client:         newTestCLIClient(srv),
+			ConfigPath:     filepath.Join(t.TempDir(), "config.json"),
 			WatchStatePath: filepath.Join(t.TempDir(), "watch-state.json"),
 			StreamBackoff:  10 * time.Millisecond,
 			Stdout:         &out,
@@ -503,6 +504,7 @@ func TestCLIWatchStreamClearedAndCursorTooOld(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	code := Run(context.Background(), []string{"watch", "--stream", "--once"}, Options{
 		Client:         newTestCLIClient(srv),
+		ConfigPath:     filepath.Join(t.TempDir(), "config.json"),
 		WatchStatePath: statePath,
 		Stdout:         &out,
 		Stderr:         &errBuf,

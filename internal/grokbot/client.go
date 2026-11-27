@@ -70,7 +70,33 @@ func (c *Client) ListAgents(ctx context.Context, includeTeam bool) ([]Agent, err
 	return unmarshalListAgentsResponse(raw)
 }
 
-// ResolveAgent finds a single bot by exact name, case-insensitive name, or ID.
+const agentTitleSep = " · "
+
+func matchesTitleBase(storedName, query string, fold bool) bool {
+	if !fold {
+		return strings.HasPrefix(storedName, query+agentTitleSep)
+	}
+	if strings.HasPrefix(storedName, query+agentTitleSep) {
+		return true
+	}
+	rest := storedName
+	offset := 0
+	for {
+		idx := strings.Index(rest, agentTitleSep)
+		if idx < 0 {
+			return false
+		}
+		if strings.EqualFold(storedName[:offset+idx], query) {
+			return true
+		}
+		step := idx + len(agentTitleSep)
+		offset += step
+		rest = rest[step:]
+	}
+}
+
+// ResolveAgent finds a single bot by exact name, title-suffixed base name ("<query> · <title>"),
+// case-insensitive name, or ID.
 func (c *Client) ResolveAgent(ctx context.Context, nameOrID string) (Agent, error) {
 	target := strings.TrimSpace(nameOrID)
 	if target == "" {
@@ -82,25 +108,28 @@ func (c *Client) ResolveAgent(ctx context.Context, nameOrID string) (Agent, erro
 	}
 
 	var exact []Agent
+	var titleExact []Agent
 	var fold []Agent
+	var titleFold []Agent
 	for _, a := range agents {
-		if a.Name == target {
+		switch {
+		case a.Name == target:
 			exact = append(exact, a)
-		} else if strings.EqualFold(a.Name, target) {
+		case matchesTitleBase(a.Name, target, false):
+			titleExact = append(titleExact, a)
+		case strings.EqualFold(a.Name, target):
 			fold = append(fold, a)
+		case matchesTitleBase(a.Name, target, true):
+			titleFold = append(titleFold, a)
 		}
 	}
-	if len(exact) == 1 {
-		return exact[0], nil
-	}
-	if len(exact) > 1 {
-		return Agent{}, ambiguousAgentErr(target, exact)
-	}
-	if len(fold) == 1 {
-		return fold[0], nil
-	}
-	if len(fold) > 1 {
-		return Agent{}, ambiguousAgentErr(target, fold)
+	for _, group := range [][]Agent{exact, titleExact, fold, titleFold} {
+		if len(group) == 1 {
+			return group[0], nil
+		}
+		if len(group) > 1 {
+			return Agent{}, ambiguousAgentErr(target, group)
+		}
 	}
 
 	for _, a := range agents {

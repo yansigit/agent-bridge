@@ -25,18 +25,24 @@ func writeJSON(w io.Writer, v any) {
 func runStatus(ctx context.Context, args []string, opts Options) int {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
-	botFlag := fs.String("bot", "", "Bot name or ID (resolves agent_id and MAIN session)")
+	botFlag := fs.String("bot", "", "Bot name or ID (resolves agent_id and MAIN session; defaults to main agent if configured)")
 	sessionFlag := fs.String("session", "", "Explicit session ID")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
 	if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
 		fmt.Fprintln(opts.stderr(), "usage: gbot-go status [--bot <name>] [--session <id>] [--json] <message-id>")
 		return 2
 	}
 	messageID := strings.TrimSpace(rest[0])
+
+	botTarget, hasBot, err := resolveBotOrMain(opts, *botFlag)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
 
 	client, err := opts.client()
 	if err != nil {
@@ -46,8 +52,8 @@ func runStatus(ctx context.Context, args []string, opts Options) int {
 
 	var agentID string
 	sessionID := *sessionFlag
-	if strings.TrimSpace(*botFlag) != "" {
-		agent, err := client.ResolveAgent(ctx, *botFlag)
+	if hasBot {
+		agent, err := client.ResolveAgent(ctx, botTarget)
 		if err != nil {
 			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
 			return 1
@@ -228,18 +234,31 @@ func applySandBoxInfo(r *SandboxReport, info grokbot.SandBoxInfo) {
 func runSandbox(ctx context.Context, args []string, opts Options) int {
 	fs := flag.NewFlagSet("sandbox", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
+	botFlag := fs.String("bot", "", "Bot name or agent ID (defaults to account's designated main agent)")
 	sessionFlag := fs.String("session", "", "Explicit session ID (defaults to MAIN / empty session)")
 	ensureFlag := fs.Bool("ensure", false, "Also call EnsureSandBox(wake=false) even when run_state is ABSENT/HIBERNATED")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
-	if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
-		fmt.Fprintln(opts.stderr(), "usage: gbot-go sandbox [--session <id>] [--ensure] [--json] <bot-name>")
+	botName, ok, err := resolveSingleBotArg(*botFlag, rest)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go sandbox [--bot <name>] [--session <id>] [--ensure] [--json] [<bot-name>]")
 		return 2
 	}
-	botName := rest[0]
+	if !ok {
+		botName, ok, err = getMainAgent(opts)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+			return 1
+		}
+		if !ok {
+			fmt.Fprintln(opts.stderr(), "usage: gbot-go sandbox [--session <id>] [--ensure] [--json] <bot-name>")
+			return 2
+		}
+	}
 
 	client, err := opts.client()
 	if err != nil {

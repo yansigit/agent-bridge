@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,7 +73,7 @@ func TestCLIStatusCommand(t *testing.T) {
 	defer srv.Close()
 
 	var out, errBuf bytes.Buffer
-	opts := Options{Client: newTestCLIClient(srv), Stdout: &out, Stderr: &errBuf}
+	opts := Options{Client: newTestCLIClient(srv), ConfigPath: filepath.Join(t.TempDir(), "config.json"), Stdout: &out, Stderr: &errBuf}
 
 	if code := Run(context.Background(), []string{"status"}, opts); code != 2 {
 		t.Fatalf("status missing arg exited %d, want 2", code)
@@ -129,7 +130,7 @@ func TestCLIComputersCommand(t *testing.T) {
 	defer srv.Close()
 
 	var out, errBuf bytes.Buffer
-	opts := Options{Client: newTestCLIClient(srv), Stdout: &out, Stderr: &errBuf}
+	opts := Options{Client: newTestCLIClient(srv), ConfigPath: filepath.Join(t.TempDir(), "config.json"), Stdout: &out, Stderr: &errBuf}
 
 	if code := Run(context.Background(), []string{"computers", "extra"}, opts); code != 2 {
 		t.Fatalf("computers extra arg exited %d, want 2", code)
@@ -219,7 +220,7 @@ func TestCLISandboxCommand(t *testing.T) {
 	defer srv.Close()
 
 	var out, errBuf bytes.Buffer
-	opts := Options{Client: newTestCLIClient(srv), Stdout: &out, Stderr: &errBuf}
+	opts := Options{Client: newTestCLIClient(srv), ConfigPath: filepath.Join(t.TempDir(), "config.json"), Stdout: &out, Stderr: &errBuf}
 
 	if code := Run(context.Background(), []string{"sandbox"}, opts); code != 2 {
 		t.Fatalf("sandbox missing arg exited %d, want 2", code)

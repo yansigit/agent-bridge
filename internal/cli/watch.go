@@ -148,24 +148,7 @@ func resolveWatchAccountKey(opts Options) string {
 	if key := strings.TrimSpace(opts.WatchKey); key != "" {
 		return key
 	}
-	if acct := strings.TrimSpace(opts.Account); acct != "" {
-		return acct
-	}
-	if env := strings.TrimSpace(os.Getenv("GROKBOT_AUTH_FILE")); env != "" {
-		cleanEnv := filepath.Clean(env)
-		if accPath, err := opts.accountsPath(); err == nil {
-			if known, err := auth.KnownAccountsMap(accPath); err == nil {
-				for _, name := range auth.SortedAccountNames(known) {
-					if filepath.Clean(known[name]) == cleanEnv {
-						return name
-					}
-				}
-			}
-		}
-		sum := sha256.Sum256([]byte(cleanEnv))
-		return "file:" + hex.EncodeToString(sum[:8])
-	}
-	return defaultWatchAccount
+	return resolveAccountKey(opts)
 }
 
 func loadWatchStateForAccount(path, accountKey string) (WatchState, error) {
@@ -290,9 +273,15 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 		return 1
 	}
 
+	botTarget, hasBot, err := resolveBotOrMain(opts, *botFlag)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
 	var fixedAgent *grokbot.Agent
-	if strings.TrimSpace(*botFlag) != "" {
-		a, err := client.ResolveAgent(ctx, *botFlag)
+	if hasBot {
+		a, err := client.ResolveAgent(ctx, botTarget)
 		if err != nil {
 			if ctx.Err() != nil {
 				return 0

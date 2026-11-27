@@ -2,7 +2,7 @@
 
 Go CLI client for **Grok Bot** cloud agents (`https://api2.cursor.sh`), porting the messaging core wire protocol from `grokbot-client` (`0.51.0` schema) and `grokbot-mcp` using only the Go standard library.
 
-`gbot-go` provides direct 1:1 messaging (`send`, `thread`), shared rooms (`room create`, `room list`, `room send`, `room thread`), durable inbound watching via polling or Connect server streaming (`watch`, `watch --stream`), and management/store inspection (`admin`, `store`).
+`gbot-go` provides direct 1:1 messaging (`send`, `thread`), shared rooms (`room create`, `room list`, `room send`, `room thread`), durable inbound watching via polling or Connect server streaming (`watch`, `watch --stream`), agent lifecycle management (`agent create`, `update`, `delete`, `main`, `sessions`), and management/store inspection (`admin`, `store`).
 
 ## Build
 
@@ -44,7 +44,7 @@ Named accounts are registered in `~/.config/grokbot-go/accounts.json` (JSON map 
 - `main`: `~/.config/grokbot-go/cursor-auth.json`
 - `grok2`: `~/.config/grokbot-go/cursor-auth-grok2.json`
 
-Pass `--account <name>` globally (before or after the command) on any command (`bots`, `send`, `thread`, `watch`, `status`, `computers`, `sandbox`, `room *`, `admin *`, `store *`, `accounts`) to scope that invocation exclusively to the named account's auth file (without falling back to host files or `$GROKBOT_TOKEN`). Passing an unknown account name fails with a list of known account names.
+Pass `--account <name>` globally (before or after the command) on any command (`bots`, `send`, `thread`, `watch`, `status`, `computers`, `sandbox`, `room *`, `admin *`, `store *`, `agent *`, `accounts`) to scope that invocation exclusively to the named account's auth file (without falling back to host files or `$GROKBOT_TOKEN`). Passing an unknown account name fails with a list of known account names.
 
 Note: For `admin automations`, bare `--account` remains the boolean flag for `ListGrokBotAccountAutomations`; pass `--account <name>` before `admin` / `automations` (e.g. `gbot-go --account grok2 admin automations --account`) or use `--account=<name>` to select a named account.
 
@@ -125,6 +125,14 @@ gbot-go admin templates
 # 11. Sandbox object store (`store`)
 gbot-go store list my-bot
 gbot-go store put my-bot ./local.txt work/remote.txt
+
+# 12. Agent management (`agent`)
+gbot-go agent create --name my-bot --instructions-file ./instructions.txt
+gbot-go agent create --name my-bot --instructions-file ./instructions.txt --send-instructions
+gbot-go agent update my-bot --title "Lead Designer" --description "Design partner"
+gbot-go agent delete my-bot
+gbot-go agent main my-bot
+gbot-go agent sessions my-bot
 ```
 
 ### `watch` Command
@@ -164,6 +172,30 @@ gbot-go store put my-bot ./local.txt work/remote.txt
 - `gbot-go room thread <room-id-or-name>` (`--session`, `--limit`, `--all`, `--json`)
   - Resolves room + session and reads transcript entries via `ListGrokBotTranscriptEntries` (plus `PresignSandBoxStoreReads` for omitted blobs), reusing `thread`'s rendering.
 
+### `agent` Command
+
+- `gbot-go agent create --name <name> --instructions-file <path> [--description <text>] [--send-instructions] [--json]`
+  - Calls `CreateGrokBotTemporalAgent` (`harness = TEMPORAL`) **without** the `purpose` field. `--instructions-file` is still required and validated non-empty, and a note is printed confirming the file was **not** attached as preset instructions.
+  - Pass `--send-instructions` to send the instructions file's contents as the first message to the newly created agent via the normal send path (`EnsureSession` + `SendGrokBotUserMessage`) and print the resulting `message_id`.
+- `gbot-go agent update <name-or-id> [--name <name>] [--description <text>] [--title <text>] [--json]`
+  - Fetches the agent first and preserves unchanged fields (including `avatar_shape` and `avatar_color`) when calling `UpdateGrokBotAgent`. `--purpose-file` is rejected because `UpdateGrokBotAgentRequest` has no `purpose` field.
+- `gbot-go agent delete <name-or-id> [--json]`
+  - Resolves via `ResolveAgentExact` (exact case-sensitive name, exact `"<name> · <title>"` base name, or exact `agent_id`/`id`) and calls `DeleteGrokBotAgent` with the internal `id`.
+- `gbot-go agent main [<name>] [--json]`
+  - Views or sets the per-account default (`main_agent`) in `~/.config/grokbot-go/config.json` (mode `0600`), used as fallback by `send`, `thread`, `status`, `sandbox`, and `watch`.
+- `gbot-go agent sessions <name-or-id> [--json]`
+  - Resolves the agent and calls `ListGrokBotAgentSessions` with its `agent_id`.
+- `gbot-go agent probe-create [--json]`
+  - Diagnostic matrix probing `CreateGrokBotTemporalAgent` / `CreateGrokBotAgent` request variants.
+
+#### Known Platform Limits (Verified Against Live Backend)
+
+- **Temporal create rejects `purpose`**: Calling `CreateGrokBotTemporalAgent` with `purpose` returns HTTP 400. Temporal agents must be created without `purpose`; use `--send-instructions` (or `gbot-go send`) to deliver initial instructions as a message.
+- **Update has no `purpose` field**: `UpdateGrokBotAgentRequest` in schema `0.51.0` only carries `id`, `name`, `description`, `title`, `avatar_shape`, and `avatar_color`; role/instructions text cannot be changed via update.
+- **Box agents cannot receive messages without a box**: `CreateGrokBotAgent` (`harness = 1`) accepts `purpose`, but box agents refuse `SendGrokBotUserMessage` (`"This Bot is unavailable"`) unless backed by a running desktop sandbox.
+- **Title suffix in list responses**: Once an agent has a `title`, `ListGrokBotAgents` formats its `name` as `"<name> · <title>"`. Both `ResolveAgent` and `ResolveAgentExact` match plain `<name>` against `"<name> · <anything>"` while keeping exact full-name matches highest priority.
+- **Empty sessions list**: On live `0.51.0`, `ListGrokBotAgentSessions` frequently returns empty even when an agent has an active session (`send`/`thread`/`watch` fall back to `""`).
+
 ## Ported RPCs & Transport
 
 Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for unary, `Content-Type: application/connect+proto` with 5-byte `EncodeFrame`/`FrameDecoder` envelopes for server streaming, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
@@ -171,7 +203,11 @@ Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for una
 Ported RPCs on `aiserver.v1.GrokBotService`:
 
 - `aiserver.v1.GrokBotService/ListGrokBotAgents` — lists account (and optionally team) bots and rooms (`kind = GROK_BOT_AGENT_KIND_ROOM`) and resolves names to `agent_id`.
-- `aiserver.v1.GrokBotService/ListGrokBotAgentSessions` — resolves `MAIN` (for bots) or `GROUP` (for rooms), falling back to `viewer_session_id` or `""`.
+- `aiserver.v1.GrokBotService/CreateGrokBotTemporalAgent` — creates a temporal-harness agent (without `purpose`) for `gbot-go agent create`.
+- `aiserver.v1.GrokBotService/CreateGrokBotAgent` — box-harness agent creation probed by `gbot-go agent probe-create`.
+- `aiserver.v1.GrokBotService/UpdateGrokBotAgent` — updates agent `name`, `description`, `title`, and avatar fields for `gbot-go agent update`.
+- `aiserver.v1.GrokBotService/DeleteGrokBotAgent` — deletes an agent by internal `id` for `gbot-go agent delete`.
+- `aiserver.v1.GrokBotService/ListGrokBotAgentSessions` — lists sessions (`gbot-go agent sessions`) and resolves `MAIN` (for bots) or `GROUP` (for rooms), falling back to `viewer_session_id` or `""`.
 - `aiserver.v1.GrokBotService/CreateGrokBotRoom` — creates a shared room (`GrokBotAgent` with `kind = ROOM`) with optional `member_agent_ids`.
 - `aiserver.v1.GrokBotService/SetGrokBotRoomMembers` — sets room membership (`member_agent_ids`) if needed separately.
 - `aiserver.v1.GrokBotService/SendGrokBotUserMessage` — sends a user message (`source = GROK_BOT_CLIENT_SURFACE_DESKTOP`) to a bot or room session and checks `GrokBotHarnessRefusal` / `REFUSED` delivery.
@@ -215,4 +251,4 @@ Auth HTTP endpoints:
 - **`admin plugins` notes (`GetGrokBotAgentPlugins`)**: Read-only (`SetGrokBotAgentPlugins` / `SetGrokBotAgentPluginVariables` are omitted). Calls with `include_mcp_config=false` and excludes `variables_json` and `mcp_config_json` from the decoded output struct to prevent secret leakage.
 - **`store list` / `store put` schema notes (`ListSandBoxStoreObjects` / `PresignSandBoxStoreWrites`)**: Both requests are account-scoped in schema 0.51.0 (no `agent_id` or `session_id` field, matching `GetSandBoxRunState` / `EnsureSandBox` / `PresignSandBoxStoreReads`). `gbot-go store` resolves `<bot>` and its `MAIN` session (rejecting `temporal` harness bots), and `store put` supports single-PUT presigned URLs only (returning an error if the server responds with a `multipart`-only instruction instead of a PUT `url`, since `CompleteSandBoxStoreMultipartWrites` is not implemented).
 - **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/GrokBotService.proto`, `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
-- **Out of scope**: MCP server mode, `DashboardService/GetMe`, bot create/update/delete, `room cancel`, `PutGrokBotSecret`/`DeleteGrokBotSecret`, `SetGrokBotAgentPlugins`, `PutGrokBotMemoryShard`, multipart store uploads, widgets, and interactive VNC/RFB streaming.
+- **Out of scope**: MCP server mode, `DashboardService/GetMe`, `room cancel`, `PutGrokBotSecret`/`DeleteGrokBotSecret`, `SetGrokBotAgentPlugins`, `PutGrokBotMemoryShard`, multipart store uploads, widgets, and interactive VNC/RFB streaming.

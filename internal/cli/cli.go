@@ -23,6 +23,7 @@ type Options struct {
 	Backend        string
 	AuthPath       string
 	AccountsPath   string
+	ConfigPath     string
 	Account        string
 	WatchStatePath string
 	WatchKey       string
@@ -213,6 +214,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runAdmin(ctx, rest[1:], opts)
 	case "store":
 		return runStore(ctx, rest[1:], opts)
+	case "agent":
+		return runAgent(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -222,7 +225,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store":
+	case "accounts", "bots", "send", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent":
 		return true
 	default:
 		return false
@@ -239,15 +242,16 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  accounts                      List known named accounts and auth files")
 	fmt.Fprintln(w, "  login                         Sign in via Cursor PKCE browser flow")
 	fmt.Fprintln(w, "  bots                          List account bots (name + id)")
-	fmt.Fprintln(w, "  send <bot-name> <message>     Send a message to a bot (fire-and-forget)")
-	fmt.Fprintln(w, "  thread <bot-name>             Print recent messages in a bot's thread")
+	fmt.Fprintln(w, "  send [<bot-name>] <message>   Send a message to a bot (fire-and-forget; defaults to main agent)")
+	fmt.Fprintln(w, "  thread [<bot-name>]           Print recent messages in a bot's thread (defaults to main agent)")
 	fmt.Fprintln(w, "  watch                         Poll or stream bot transcripts for new messages")
 	fmt.Fprintln(w, "  room <subcommand>             Manage and message shared rooms (create, list, send, thread)")
 	fmt.Fprintln(w, "  status <message-id>           Check delivery status of a sent message")
 	fmt.Fprintln(w, "  computers                     List user computers registered on the account")
-	fmt.Fprintln(w, "  sandbox <bot-name>            Inspect read-only sandbox state for a bot")
+	fmt.Fprintln(w, "  sandbox [<bot-name>]          Inspect read-only sandbox state for a bot (defaults to main agent)")
 	fmt.Fprintln(w, "  admin <subcommand>            Inspect bot definitions, todos, automations, skills, secrets, memory, plugins, capabilities, templates")
 	fmt.Fprintln(w, "  store <subcommand>            List or push files in the sandbox object store (list, put)")
+	fmt.Fprintln(w, "  agent <subcommand>            Create and manage GrokBot agents (create, probe-create, update, delete, main, sessions)")
 }
 
 func runAccounts(args []string, opts Options) int {
@@ -440,19 +444,45 @@ func runBots(ctx context.Context, args []string, opts Options) int {
 func runSend(ctx context.Context, args []string, opts Options) int {
 	fs := flag.NewFlagSet("send", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
+	botFlag := fs.String("bot", "", "Bot name or agent ID (defaults to account's designated main agent)")
 	sessionFlag := fs.String("session", "", "Explicit session ID (defaults to MAIN / empty session)")
 	msgIDFlag := fs.String("message-id", "", "Explicit message ID for idempotent retries")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
-	if len(rest) < 2 {
-		fmt.Fprintln(opts.stderr(), "usage: gbot-go send <bot-name> <message>")
-		return 2
+
+	var botName, message string
+	if explicitBot := strings.TrimSpace(*botFlag); explicitBot != "" {
+		if len(rest) < 1 {
+			fmt.Fprintln(opts.stderr(), "usage: gbot-go send [--bot <name>] [<bot-name>] <message>")
+			return 2
+		}
+		botName = explicitBot
+		message = strings.Join(rest, " ")
+	} else {
+		switch len(rest) {
+		case 0:
+			fmt.Fprintln(opts.stderr(), "usage: gbot-go send [--bot <name>] <bot-name> <message>")
+			return 2
+		case 1:
+			mainBot, ok, err := getMainAgent(opts)
+			if err != nil {
+				fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+				return 1
+			}
+			if !ok {
+				fmt.Fprintln(opts.stderr(), "usage: gbot-go send <bot-name> <message>")
+				return 2
+			}
+			botName = mainBot
+			message = rest[0]
+		default:
+			botName = rest[0]
+			message = strings.Join(rest[1:], " ")
+		}
 	}
-	botName := rest[0]
-	message := strings.Join(rest[1:], " ")
 
 	client, err := opts.client()
 	if err != nil {
@@ -493,19 +523,32 @@ func runSend(ctx context.Context, args []string, opts Options) int {
 func runThread(ctx context.Context, args []string, opts Options) int {
 	fs := flag.NewFlagSet("thread", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
+	botFlag := fs.String("bot", "", "Bot name or agent ID (defaults to account's designated main agent)")
 	sessionFlag := fs.String("session", "", "Explicit session ID (defaults to MAIN / empty session)")
 	limitFlag := fs.Uint("limit", 40, "Max transcript entries to fetch (1..100)")
 	showAll := fs.Bool("all", false, "Include entries with empty text (e.g. spend-initiation)")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
-	if len(rest) != 1 {
-		fmt.Fprintln(opts.stderr(), "usage: gbot-go thread <bot-name>")
+	botName, ok, err := resolveSingleBotArg(*botFlag, rest)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go thread [--bot <name>] [<bot-name>]")
 		return 2
 	}
-	botName := rest[0]
+	if !ok {
+		botName, ok, err = getMainAgent(opts)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+			return 1
+		}
+		if !ok {
+			fmt.Fprintln(opts.stderr(), "usage: gbot-go thread <bot-name>")
+			return 2
+		}
+	}
 
 	client, err := opts.client()
 	if err != nil {

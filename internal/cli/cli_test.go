@@ -244,6 +244,7 @@ func TestCLIWatchCursorAndModes(t *testing.T) {
 	var out, errBuf bytes.Buffer
 	opts := Options{
 		Client:         client,
+		ConfigPath:     filepath.Join(t.TempDir(), "config.json"),
 		WatchStatePath: statePath,
 		Stdout:         &out,
 		Stderr:         &errBuf,
