@@ -1,0 +1,4563 @@
+{
+ "messages": {
+  "AbortSandBoxStoreMultipartWritesRequest": [
+   "repeated SandBoxStoreMultipartWriteAbort uploads = 1;"
+  ],
+  "AbortSandBoxStoreMultipartWritesResponse": [
+   "repeated SandBoxStoreMultipartAbortResult results = 1;"
+  ],
+  "ActivateGrokBotTemplateVersionRequest": [
+   "string share_id = 1;",
+   "uint32 version = 2;"
+  ],
+  "ActivateGrokBotTemplateVersionResponse": [
+   "GrokBotTemplate template = 1;"
+  ],
+  "AddGrokBotAgentSkillRequest": [
+   "optional string description = 3;",
+   "optional string name = 2;",
+   "string agent_id = 1;",
+   "string content = 4;"
+  ],
+  "AddGrokBotAgentSkillResponse": [
+   "GrokBotAgentMarketplace marketplace = 1;",
+   "GrokBotAgentPluginSkill skill = 3;",
+   "repeated GrokBotAgentPlugin plugins = 2;"
+  ],
+  "AdminCommandDenylist": [
+   "repeated string rules = 1;"
+  ],
+  "AdminDeleteGrokBotAgentRequest": [
+   "int32 team_id = 2;",
+   "string agent_id = 1;",
+   "string operator_email = 3;"
+  ],
+  "AdminDeleteGrokBotAgentResponse": [
+   "GrokBotSlackAppRemoval slack_app_removal = 2;",
+   "string id = 1;"
+  ],
+  "AdminForceDeleteGrokBotSessionBoxRequest": [
+   "string agent_id = 1;",
+   "string session_id = 2;"
+  ],
+  "AdminForceDeleteGrokBotSessionBoxResponse": [
+   "bool deleted = 1;",
+   "bool stamp_cleared = 6;",
+   "int32 deleted_pod_count = 4;",
+   "int32 revoked_credential_count = 5;",
+   "string box_key = 7;",
+   "string reason = 2;",
+   "string tenant_id = 3;"
+  ],
+  "AdminForceRecreateSandBoxRequest": [
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminGetGrokBotAgentDefinitionRequest": [
+   "bool identity_only = 2;",
+   "string agent_ref = 1;"
+  ],
+  "AdminGetGrokBotAgentDefinitionResponse": [
+   "GrokBotAgentDefinition definition = 2;",
+   "GrokBotAgentDefinitionIdentity identity = 1;",
+   "string refusal = 3;"
+  ],
+  "AdminGetGrokBotSessionBoxRequest": [
+   "string agent_id = 1;",
+   "string session_id = 2;"
+  ],
+  "AdminGetGrokBotSessionBoxResponse": [
+   "GrokBotSessionBox box = 1;",
+   "optional AdminSandBoxHostStatusResponse host = 2;",
+   "optional AdminSandBoxStoreStatusResponse store = 3;"
+  ],
+  "AdminGetGrokBotTeamAgentSharedStateRequest": [
+   "bool identity_only = 3;",
+   "int32 team_id = 1;",
+   "string agent_id = 2;"
+  ],
+  "AdminGetGrokBotTeamAgentSharedStateResponse": [
+   "GrokBotAgentDefinitionIdentity identity = 1;",
+   "GrokBotTeamAgentSharedState shared_state = 4;",
+   "bool owner_multiplayer_gate = 3;",
+   "string owner_email = 2;",
+   "string refusal = 5;"
+  ],
+  "AdminGetSandAgentTranscriptPageRequest": [
+   "int64 before_seq = 4;",
+   "int64 since_ms = 6;",
+   "int64 until_ms = 7;",
+   "string agent_id = 3;",
+   "string auth_id = 1;",
+   "string flavor = 2;",
+   "uint32 limit = 5;"
+  ],
+  "AdminGetSandAgentTranscriptPageResponse": [
+   "bool reachable = 1;",
+   "int64 next_before_seq = 4;",
+   "string entries_json = 2;",
+   "string reason = 3;"
+  ],
+  "AdminHibernateGrokBotSessionBoxRequest": [
+   "bool force = 3;",
+   "string agent_id = 1;",
+   "string session_id = 2;"
+  ],
+  "AdminHibernateGrokBotSessionBoxResponse": [
+   "bool started = 1;",
+   "string box_key = 4;",
+   "string reason = 2;",
+   "string tenant_id = 3;"
+  ],
+  "AdminHibernateSandBoxRequest": [
+   "bool force = 3;",
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminHibernateSandBoxResponse": [
+   "bool started = 1;",
+   "string reason = 2;"
+  ],
+  "AdminListGrokBotSessionBoxesRequest": [
+   "string agent_id = 2;",
+   "string auth_id = 1;",
+   "string page_cursor = 3;"
+  ],
+  "AdminListGrokBotSessionBoxesResponse": [
+   "repeated GrokBotSessionBox boxes = 1;",
+   "string next_page_cursor = 3;"
+  ],
+  "AdminListGrokBotTeamAgentsRequest": [
+   "int32 team_id = 1;"
+  ],
+  "AdminListGrokBotTeamAgentsResponse": [
+   "bool orphaned_slack_apps_truncated = 5;",
+   "bool truncated = 3;",
+   "repeated GrokBotOrphanedSlackApp orphaned_slack_apps = 4;",
+   "repeated GrokBotTeamAgent agents = 1;",
+   "string team_name = 2;"
+  ],
+  "AdminListSandAgentsRequest": [
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminListSandAgentsResponse": [
+   "bool reachable = 1;",
+   "string agents_json = 2;",
+   "string reason = 3;"
+  ],
+  "AdminListSandBoxStoreManifestVersionsRequest": [
+   "int32 max_versions = 4;",
+   "int32 parse_limit = 5;",
+   "optional int64 before_timestamp_ms = 6;",
+   "string auth_id = 1;",
+   "string cursor = 3;",
+   "string flavor = 2;"
+  ],
+  "AdminListSandBoxStoreManifestVersionsResponse": [
+   "bool time_scan_capped = 5;",
+   "bool truncated = 4;",
+   "repeated SandBoxStoreManifestVersion versions = 2;",
+   "string next_cursor = 3;",
+   "string store_id = 1;"
+  ],
+  "AdminReapGrokBotSessionBoxNowRequest": [
+   "bool dry_run = 3;",
+   "string agent_id = 1;",
+   "string session_id = 2;"
+  ],
+  "AdminReapGrokBotSessionBoxNowResponse": [
+   "bool dry_run = 4;",
+   "bool stamp_cleared = 9;",
+   "int32 deleted_object_count = 8;",
+   "int32 deleted_pod_count = 6;",
+   "int32 pod_count = 5;",
+   "int32 revoked_credential_count = 7;",
+   "string box_key = 10;",
+   "string reason = 2;",
+   "string result = 1;",
+   "string tenant_id = 3;"
+  ],
+  "AdminRecreateSandBoxRequest": [
+   "bool force = 4;",
+   "bool preserve_data = 3;",
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminRestoreSandBoxStoreSnapshotRequest": [
+   "optional int64 expected_entry_count = 4;",
+   "string auth_id = 1;",
+   "string flavor = 2;",
+   "string manifest_version_id = 3;"
+  ],
+  "AdminRestoreSandBoxStoreSnapshotResponse": [
+   "bool started = 1;",
+   "int64 current_entry_count = 4;",
+   "int64 target_entry_count = 5;",
+   "string operation_id = 3;",
+   "string reason = 2;"
+  ],
+  "AdminRetryGrokBotSlackAppRemovalRequest": [
+   "int32 team_id = 2;",
+   "string agent_id = 1;",
+   "string operator_email = 3;"
+  ],
+  "AdminRetryGrokBotSlackAppRemovalResponse": [
+   "GrokBotSlackAppRemoval slack_app_removal = 1;"
+  ],
+  "AdminSandBoxHostStatusRequest": [
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminSandBoxHostStatusResponse": [
+   "bool gateway_reachable = 1;",
+   "optional bool host_update_available = 3;",
+   "optional bool is_busy = 5;",
+   "optional int64 last_busy_at_ms = 6;",
+   "optional string host_version = 2;",
+   "optional string latest_host_version = 4;"
+  ],
+  "AdminSandBoxStoreStatusRequest": [
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminSandBoxStoreStatusResponse": [
+   "bool durable = 1;",
+   "bool reachable = 5;",
+   "int64 entry_count = 2;",
+   "int64 last_snapshot_at_ms = 4;",
+   "int64 total_bytes = 3;"
+  ],
+  "AdminSnapshotSandBoxStoreRequest": [
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminSnapshotSandBoxStoreResponse": [
+   "bool ok = 1;",
+   "int64 files_uploaded = 3;",
+   "int64 manifest_entries = 2;",
+   "string reason = 4;"
+  ],
+  "AdminUpdateSandBoxHostRequest": [
+   "bool force = 3;",
+   "string auth_id = 1;",
+   "string flavor = 2;"
+  ],
+  "AdminUpdateSandBoxHostResponse": [
+   "bool started = 1;",
+   "string reason = 2;",
+   "string version = 3;"
+  ],
+  "AdminWatchSandBoxMigrationRequest": [
+   "string auth_id = 1;",
+   "string flavor = 2;",
+   "string from_offset_key = 3;"
+  ],
+  "AllowedMCPConfiguration": [
+   "optional bool allow_user_override_mcp_servers = 4;",
+   "optional bool disable_all = 1;",
+   "optional bool enable_cursor_cloud_mcp = 11;",
+   "optional bool require_mcp_servers_in_team_network_allowlist = 3;",
+   "repeated AllowedMCPServer allowed_mcp_servers = 2;",
+   "repeated AllowedMCPServer denied_mcp_servers = 10;"
+  ],
+  "AllowedMCPServer": [
+   "optional string command = 1;",
+   "optional string name = 3;",
+   "optional string network_mode = 6;",
+   "optional string server_url = 2;",
+   "optional string tool_allowlist_mode = 7;",
+   "repeated string network_allowlist = 4;",
+   "repeated string tool_allowlist = 5;"
+  ],
+  "AnalyticsContext": [
+   "optional ClientInfo client = 1;"
+  ],
+  "AnalyticsEvent": [
+   "int64 timestamp = 3;",
+   "string event_name = 1;"
+  ],
+  "ApproveOnePasswordCredentialRequestRequest": [
+   "SandCredentialDecisionHarness harness = 7;",
+   "string agent_id = 2;",
+   "string catalog_revision = 5;",
+   "string connection_id = 4;",
+   "string credential_id = 3;",
+   "string entry_id = 1;",
+   "string target_site = 6;"
+  ],
+  "AttributionControls": [
+   "bool disable_attribution = 1;"
+  ],
+  "AutoReviewInstructions": [
+   "repeated string allow_instructions = 1;",
+   "repeated string block_instructions = 2;"
+  ],
+  "AutoReviewRunModeReset": [
+   "int64 issued_at_ms = 1;"
+  ],
+  "AutoRunControls": [
+   "AdminCommandDenylist admin_command_denylist = 12;",
+   "AutoRunSandboxingControls sandboxing_controls = 8;",
+   "bool browser_protection = 9;",
+   "bool delete_file_protection = 5;",
+   "bool disable_mcp_auto_run = 4;",
+   "bool enable_run_everything = 6;",
+   "bool enabled = 1;",
+   "optional bool enable_allowlist_mode = 11;",
+   "optional bool enable_smart_auto = 10;",
+   "repeated string allowed = 2;",
+   "repeated string blocked = 3;",
+   "repeated string mcp_tool_allowlist = 7;"
+  ],
+  "AutoRunSandboxingControls": [
+   "GitMode sandbox_git = 3;",
+   "NetworkingMode sandbox_networking = 2;",
+   "SandboxReadBoundaryMode sandbox_read_boundary = 4;",
+   "SandboxingMode sandboxing = 1;",
+   "repeated string sandbox_read_allowlist_paths = 5;"
+  ],
+  "AvailableModel": [
+   "bool default_on = 2;",
+   "optional AvailableModelsResponse.DegradationStatus degradation_status = 6;",
+   "optional AvailableModelsResponse.ModelVendor vendor = 42;",
+   "optional AvailableModelsResponse.TooltipData tooltip_data = 8;",
+   "optional AvailableModelsResponse.TooltipData tooltip_data_for_max_mode = 20;",
+   "optional CloudAgentEffortMode cloud_agent_effort_mode = 32;",
+   "optional bool default_disabled_in_admin_allowlist = 43;",
+   "optional bool is_chat_only = 4;",
+   "optional bool is_hidden = 35;",
+   "optional bool is_long_context_only = 3;",
+   "optional bool is_recommended_for_background_composer = 21;",
+   "optional bool is_user_added = 23;",
+   "optional bool only_supports_cmd_k = 27;",
+   "optional bool requires_data_retention = 46;",
+   "optional bool supports_agent = 5;",
+   "optional bool supports_auto_context = 11;",
+   "optional bool supports_cmd_k = 26;",
+   "optional bool supports_images = 10;",
+   "optional bool supports_max_mode = 14;",
+   "optional bool supports_non_max_mode = 19;",
+   "optional bool supports_plan_mode = 22;",
+   "optional bool supports_sandboxing = 25;",
+   "optional bool supports_smart_mode_classifier = 45;",
+   "optional bool supports_thinking = 9;",
+   "optional bool visible_in_routed_model_view = 40;",
+   "optional double price = 7;",
+   "optional int32 auto_context_extended_max_tokens = 13;",
+   "optional int32 auto_context_max_tokens = 12;",
+   "optional int32 background_composer_sort_order = 28;",
+   "optional int32 context_token_limit = 15;",
+   "optional int32 context_token_limit_for_max_mode = 16;",
+   "optional int32 named_model_section_index = 38;",
+   "optional string client_display_name = 17;",
+   "optional string cloud_migrate_to_model = 33;",
+   "optional string inputbox_short_model_name = 24;",
+   "optional string reason_for_zdr_consent_block = 47;",
+   "optional string server_model_name = 18;",
+   "optional string tagline = 39;",
+   "optional string upgrade_model_id = 34;",
+   "optional string vendor_name = 41;",
+   "repeated AvailableModelsResponse.ModelPickerBadge model_picker_badges = 48;",
+   "repeated AvailableModelsResponse.ModelVariantConfig variants = 30;",
+   "repeated CloudAgentEffortMode cloud_agent_effort_modes = 44;",
+   "repeated ModelParameterDefinition parameter_definitions = 29;",
+   "repeated string id_aliases = 37;",
+   "repeated string legacy_slugs = 36;",
+   "string name = 1;"
+  ],
+  "AvailableModelsRequest": [
+   "CloudAgentRequestScope expected_scope = 16;",
+   "bool exclude_max_named_models = 3;",
+   "bool include_long_context_models = 2;",
+   "bool is_nightly = 1;",
+   "optional AvailableModelsScope scope = 10;",
+   "optional bool byok_enabled = 14;",
+   "optional bool do_not_use_markdown = 7;",
+   "optional bool for_automations = 9;",
+   "optional bool include_hidden_models = 6;",
+   "optional bool use_cloud_agent_effort_modes = 12;",
+   "optional bool use_model_parameters = 5;",
+   "optional bool use_parameterized_automations_models = 15;",
+   "optional bool use_react_model_picker = 11;",
+   "optional bool variants_will_be_shown_in_exploded_list = 8;",
+   "optional string admin_settings_group_public_id = 13;",
+   "repeated string additional_model_names = 4;"
+  ],
+  "AvailableModelsResponse": [
+   "AvailableModelsResponse.ModelPickerBadge.Variant variant = 2;",
+   "AvailableModelsResponse.ModelPickerDisplayConfiguration display_configuration = 15;",
+   "AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig named_models_view_config = 2;",
+   "AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig routed_model_view_config = 1;",
+   "AvailableModelsResponse.ModelVendorId id = 1;",
+   "bool blocks_submission = 4;",
+   "bool default_on = 2;",
+   "bool dismiss_on_selection = 3;",
+   "bool is_max_mode = 3;",
+   "bool secondary_warning_text = 3;",
+   "bool use_model_parameters = 11;",
+   "optional AvailableModelsResponse.ConfirmationDialogue confirmation_dialogue = 10;",
+   "optional AvailableModelsResponse.ConfirmationDialogue.Presentation presentation = 5;",
+   "optional AvailableModelsResponse.DegradationStatus degradation_status = 6;",
+   "optional AvailableModelsResponse.FeatureModelConfig background_composer_model_config = 6;",
+   "optional AvailableModelsResponse.FeatureModelConfig cmd_k_model_config = 5;",
+   "optional AvailableModelsResponse.FeatureModelConfig composer_model_config = 4;",
+   "optional AvailableModelsResponse.FeatureModelConfig deep_search_model_config = 9;",
+   "optional AvailableModelsResponse.FeatureModelConfig plan_execution_model_config = 7;",
+   "optional AvailableModelsResponse.FeatureModelConfig quick_agent_model_config = 10;",
+   "optional AvailableModelsResponse.FeatureModelConfig spec_model_config = 8;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewButton named_view_to_routed_model_view_button = 4;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewNoButton named_view_to_routed_model_view_no_button = 3;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewToggle named_view_to_routed_model_view_toggle = 2;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig.RoutedModelViewToNamedViewButton routed_model_view_to_named_view_button = 3;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig.RoutedModelViewToNamedViewToggle routed_model_view_to_named_view_toggle = 2;",
+   "optional AvailableModelsResponse.ModelVendor vendor = 42;",
+   "optional AvailableModelsResponse.TooltipData tooltip_data = 6;",
+   "optional AvailableModelsResponse.TooltipData tooltip_data = 8;",
+   "optional AvailableModelsResponse.TooltipData tooltip_data_for_max_mode = 20;",
+   "optional CloudAgentEffortMode cloud_agent_effort_mode = 32;",
+   "optional bool default_disabled_in_admin_allowlist = 43;",
+   "optional bool hide_add_models = 4;",
+   "optional bool hide_routed_model_view = 5;",
+   "optional bool hide_search_bar = 3;",
+   "optional bool hide_search_bar = 4;",
+   "optional bool is_chat_only = 4;",
+   "optional bool is_default_max_config = 4;",
+   "optional bool is_default_non_max_config = 5;",
+   "optional bool is_hidden = 35;",
+   "optional bool is_long_context_only = 3;",
+   "optional bool is_recommended_for_background_composer = 21;",
+   "optional bool is_user_added = 23;",
+   "optional bool only_supports_cmd_k = 27;",
+   "optional bool requires_data_retention = 46;",
+   "optional bool set_to_last_named_model = 3;",
+   "optional bool supports_agent = 5;",
+   "optional bool supports_auto_context = 11;",
+   "optional bool supports_cmd_k = 26;",
+   "optional bool supports_images = 10;",
+   "optional bool supports_max_mode = 14;",
+   "optional bool supports_non_max_mode = 19;",
+   "optional bool supports_plan_mode = 22;",
+   "optional bool supports_sandboxing = 25;",
+   "optional bool supports_smart_mode_classifier = 45;",
+   "optional bool supports_thinking = 9;",
+   "optional bool visible_in_routed_model_view = 40;",
+   "optional double price = 7;",
+   "optional int32 auto_context_extended_max_tokens = 13;",
+   "optional int32 auto_context_max_tokens = 12;",
+   "optional int32 background_composer_sort_order = 28;",
+   "optional int32 context_token_limit = 15;",
+   "optional int32 context_token_limit_for_max_mode = 16;",
+   "optional int32 disable_unused_models_after_n_hours = 12;",
+   "optional int32 named_model_section_index = 38;",
+   "optional int32 upgrade_unchanged_models_after_n_hours = 13;",
+   "optional string client_display_name = 17;",
+   "optional string cloud_migrate_to_model = 33;",
+   "optional string display_name_outside_picker = 8;",
+   "optional string experimental_model_display_name = 20;",
+   "optional string experimental_model_id = 19;",
+   "optional string inputbox_short_model_name = 24;",
+   "optional string legacy_slug = 11;",
+   "optional string markdown_content = 7;",
+   "optional string model_selection_restriction_message = 5;",
+   "optional string nudge_new_chats_to_auto_optimize_for = 21;",
+   "optional string reason_for_zdr_consent_block = 47;",
+   "optional string server_model_name = 18;",
+   "optional string subtitle = 2;",
+   "optional string tagline = 39;",
+   "optional string tagline = 7;",
+   "optional string title = 1;",
+   "optional string upgrade_model_id = 34;",
+   "optional string variant_string_representation = 9;",
+   "optional string vendor_name = 41;",
+   "repeated .agent.v1.RequestedModel.ModelParameterValue parameter_values = 1;",
+   "repeated AvailableModelsResponse.AvailableModel models = 2;",
+   "repeated AvailableModelsResponse.ModelPickerBadge model_picker_badges = 48;",
+   "repeated AvailableModelsResponse.ModelVariantConfig variants = 30;",
+   "repeated CloudAgentEffortMode cloud_agent_effort_modes = 44;",
+   "repeated ModelParameterDefinition parameter_definitions = 29;",
+   "repeated string best_of_n_default_models = 3;",
+   "repeated string fallback_models = 2;",
+   "repeated string id_aliases = 37;",
+   "repeated string legacy_slugs = 36;",
+   "repeated string model_names = 1;",
+   "string body = 2;",
+   "string default_model = 1;",
+   "string display_name = 2;",
+   "string icon = 4;",
+   "string key = 3;",
+   "string label = 1;",
+   "string markdown = 1;",
+   "string name = 1;",
+   "string primary_text = 1;",
+   "string secondary_text = 2;",
+   "string tertiary_text = 5;",
+   "string tertiary_text_url = 6;",
+   "string title = 1;",
+   "string title_markdown = 1;"
+  ],
+  "BackgroundAgentSettings": [
+   "AllowlistConfig allowlist_config = 2;",
+   "AutoCreatePrMode auto_create_pr = 4;",
+   "CloudAgentEgressProtectionMode egress_protection_mode = 10;",
+   "DataRetentionPolicy data_retention = 19;",
+   "GithubArtifactPostingMode github_artifact_posting = 7;",
+   "PrReviewOpenDestinationMode pr_review_open_destination = 5;",
+   "bool team_followup_enabled = 3;",
+   "optional AutomationDefaultVisibility automation_default_visibility = 25;",
+   "optional PublicArtifactSharingMode public_artifact_sharing = 17;",
+   "optional TeamFollowupEnabledMode team_followup_enabled_v2 = 8;",
+   "optional bool allow_private_worker_github_token_mint = 22;",
+   "optional bool allow_private_worker_secret_sync = 23;",
+   "optional bool allow_private_workers = 16;",
+   "optional bool allow_remote_control = 21;",
+   "optional bool allow_vm_sharing = 15;",
+   "optional bool ci_failure_followup_enabled = 18;",
+   "optional bool disable_cloud_agents_in_sand = 24;",
+   "optional bool enable_automations = 14;",
+   "optional bool enable_cloud_agent_testing = 12;",
+   "optional bool enable_long_running_agent_mode = 9;",
+   "optional bool lock_egress_protection_mode = 11;",
+   "optional bool require_private_workers = 6;",
+   "optional bool restrict_team_environment_writes_to_admins = 20;",
+   "optional bool restrict_team_secrets_to_admins = 13;",
+   "repeated string allowlist = 1;"
+  ],
+  "BackgroundComposerDefaultEnvironmentSetting": [
+   "optional EnvironmentRepoConfig repo_config = 1;",
+   "optional string environment_public_id = 2;"
+  ],
+  "BackgroundComposerQuickActionSettings": [
+   "bool quick_action_subagent_slots_explicitly_set = 2;",
+   "optional uint32 quick_action_subagent_catalog_version = 3;",
+   "repeated BackgroundComposerQuickActionSubagentSlot quick_action_subagent_slots = 1;",
+   "repeated BackgroundComposerQuickActionSubagentTemplate quick_action_subagent_templates = 4;",
+   "repeated BackgroundComposerQuickActionSubagentTemplateMutation quick_action_subagent_template_mutations = 5;"
+  ],
+  "BackgroundComposerQuickActionSubagentSlot": [
+   "BackgroundComposerQuickActionExecutionMode execution_mode = 7;",
+   "bool enabled = 5;",
+   "int32 order = 6;",
+   "string id = 1;",
+   "string label = 2;",
+   "string subagent_type = 4;",
+   "string template_id = 3;"
+  ],
+  "BackgroundComposerQuickActionSubagentTemplate": [
+   "BackgroundComposerQuickActionSubagentTemplateScope scope = 6;",
+   "bool can_delete = 8;",
+   "bool can_edit = 7;",
+   "optional string icon_name = 9;",
+   "optional string prompt = 5;",
+   "string description = 3;",
+   "string label = 2;",
+   "string subagent_type = 4;",
+   "string template_id = 1;"
+  ],
+  "BackgroundComposerQuickActionSubagentTemplateMutation": [
+   "BackgroundComposerQuickActionSubagentTemplate template = 2;",
+   "BackgroundComposerQuickActionSubagentTemplateOperation operation = 1;"
+  ],
+  "BackgroundComposerUserEgressPolicy": [
+   "repeated string allowlist = 1;"
+  ],
+  "BatchEvent": [
+   ".google.protobuf.Struct properties = 2;",
+   "int64 timestamp = 3;",
+   "optional AnalyticsContext context = 7;",
+   "optional string anonymous_id = 5;",
+   "optional string message_id = 6;",
+   "optional string user_id = 4;",
+   "string event = 1;"
+  ],
+  "BatchRequest": [
+   "repeated BatchEvent events = 1;"
+  ],
+  "BeginOnePasswordConnectionRequest": [
+   "string connection_id = 1;",
+   "string vault_id = 2;"
+  ],
+  "BeginOnePasswordConnectionResponse": [
+   "CredentialExpirationMode expiration_mode = 4;",
+   "int32 expected_generation = 3;",
+   "int32 policy_version = 8;",
+   "int64 credential_expires_at_ms = 6;",
+   "int64 provider_expires_in_seconds = 5;",
+   "int64 ticket_expires_at_ms = 7;",
+   "string connection_id = 2;",
+   "string mint_ticket = 1;"
+  ],
+  "BitbucketIntegrationSettings": [
+   "bool hidden = 1;"
+  ],
+  "BooleanParameterDefinition": [
+   "optional bool blocked_by_admin_allowlist = 6;",
+   "optional bool default_blocked_in_admin_allowlist = 4;",
+   "optional bool hide_from_user_picker_when_admin_blocked = 5;",
+   "optional bool increases_model_cost = 3;",
+   "optional string display_name = 2;",
+   "repeated ModelParameterDefinition.BooleanParameterDefinition.BooleanParameterValue values = 1;",
+   "string value = 1;"
+  ],
+  "BooleanParameterValue": [
+   "optional bool blocked_by_admin_allowlist = 6;",
+   "optional bool default_blocked_in_admin_allowlist = 4;",
+   "optional bool hide_from_user_picker_when_admin_blocked = 5;",
+   "optional bool increases_model_cost = 3;",
+   "optional string display_name = 2;",
+   "string value = 1;"
+  ],
+  "BootstrapStatsigRequest": [
+   "optional ClientOS operating_system = 2;",
+   "optional bool ignore_dev_status = 1;",
+   "optional string bundle_id = 8;",
+   "optional string client_channel = 7;",
+   "optional string device_model = 3;",
+   "optional string form_factor = 5;",
+   "optional string os_version = 4;",
+   "optional string stable_id = 6;"
+  ],
+  "BootstrapStatsigResponse": [
+   "string config = 1;",
+   "uint64 generated_at_ms = 2;"
+  ],
+  "BrowserAccessControl": [
+   "AllowlistConfig allowlist_config = 2;",
+   "repeated string allowlist = 1;"
+  ],
+  "BrowserSettings": [
+   "BrowserAccessControl access_control = 1;"
+  ],
+  "BulkTeamMemberSandBoxOperationItem": [
+   "BulkTeamMemberSandBoxItemState state = 2;",
+   "int32 user_id = 1;",
+   "optional string recreate_operation_id = 4;",
+   "string reason = 3;"
+  ],
+  "CancelGrokBotRoomMemberTurnRequest": [
+   "string member_agent_id = 2;",
+   "string nonce = 1;",
+   "string reason = 3;"
+  ],
+  "CancelGrokBotRoomMemberTurnResponse": [
+   "bool delivered = 1;"
+  ],
+  "CancelGrokBotUserComputerRequestRequest": [
+   "string machine_id = 1;",
+   "string request_id = 2;"
+  ],
+  "CancelSandBoxUpgradeRequest": [
+   "bool dismiss_terminal_outcome = 1;"
+  ],
+  "CancelSandBoxUpgradeResponse": [
+   "SandBoxUpgradeSchedule schedule = 1;"
+  ],
+  "CheckHttpMcpStatusRequest": [
+   "bool force_reauth = 5;",
+   "optional int32 team_id = 3;",
+   "optional string post_auth_return_url = 7;",
+   "optional string service_account_id = 4;",
+   "optional string service_account_type = 6;",
+   "repeated int32 server_ids = 1;",
+   "repeated string server_identifiers = 9;",
+   "string account_key = 8;",
+   "string oauth_redirect_uri = 2;"
+  ],
+  "CheckHttpMcpStatusResponse": [
+   "McpServedBy served_by = 8;",
+   "bool has_valid_token = 6;",
+   "bool is_available = 2;",
+   "bool requires_auth = 3;",
+   "int32 id = 1;",
+   "optional string auth_url = 4;",
+   "optional string error = 5;",
+   "optional string server_identifier = 7;",
+   "repeated CheckHttpMcpStatusResponse.ServerStatus statuses = 1;"
+  ],
+  "ClearGrokBotHarnessMigrationHoldInternalRequest": [
+   "string owner_auth_id = 1;"
+  ],
+  "ClearGrokBotHarnessMigrationHoldInternalResponse": [
+   "bool cleared = 1;"
+  ],
+  "CliSettings": [
+   "AllowlistConfig allowlist_config = 2;",
+   "bool disable_headless = 3;",
+   "repeated string allowlist = 1;"
+  ],
+  "ClientAction": [
+   "string command_id = 1;"
+  ],
+  "ClientActionRequest": [
+   "string action = 1;"
+  ],
+  "ClientActionResponse": [
+   "bool success = 1;",
+   "optional string error_message = 2;",
+   "optional string info_message = 3;",
+   "optional string open_url = 4;"
+  ],
+  "ClientInfo": [
+   "optional string arch = 2;",
+   "optional string layout = 5;",
+   "optional string os = 1;",
+   "optional string os_version = 3;",
+   "optional string version = 4;"
+  ],
+  "ClientLogEntry": [
+   "ClientLogLevel level = 1;",
+   "int64 timestamp = 4;",
+   "optional string error_message = 5;",
+   "optional string error_stack = 6;",
+   "string key = 7;",
+   "string message = 2;"
+  ],
+  "ClientNumericMetric": [
+   "double value = 2;",
+   "int64 timestamp_ms = 5;",
+   "optional string client_version = 6;",
+   "optional string enabled_extensions_hash = 8;",
+   "optional string extensions_resolved = 10;",
+   "optional string ff_hash = 4;",
+   "optional string ff_resolved = 9;",
+   "optional string os = 7;",
+   "optional string session_id = 3;",
+   "optional string window_type = 11;",
+   "string metric = 1;"
+  ],
+  "CloudAgentModelSelection": [
+   "optional bool max_mode = 3;",
+   "repeated CloudAgentModelSelection.ParameterValue parameters = 2;",
+   "string id = 1;",
+   "string model_id = 1;",
+   "string value = 2;"
+  ],
+  "CloudAgentRequestScope": [
+   "CloudAgentPersonalScope personal = 1;",
+   "int32 team_id = 2;"
+  ],
+  "CloudCanvasMetadata": [
+   "optional CanvasVisibility visibility = 6;",
+   "optional bool can_share_to_team = 7;",
+   "optional string title = 3;",
+   "string canvas_id = 2;",
+   "string created_at = 4;",
+   "string store_id = 1;",
+   "string updated_at = 5;"
+  ],
+  "CommandDeeplinkControls": [
+   "bool enabled = 1;"
+  ],
+  "CommandDescriptor": [
+   "optional string description = 2;",
+   "optional string source_path = 3;",
+   "optional string source_url = 4;",
+   "string name = 1;"
+  ],
+  "CommitGrokBotTranscriptEntriesRequest": [
+   "repeated GrokBotTranscriptEntry entries = 3;",
+   "repeated GrokBotTranscriptEntryDelete deletes = 4;",
+   "string agent_id = 1;",
+   "string session_id = 5;",
+   "uint32 generation = 2;"
+  ],
+  "CommitGrokBotTranscriptEntriesResponse": [
+   "repeated GrokBotTranscriptEntryRejection rejections = 3;",
+   "uint32 committed_count = 1;",
+   "uint32 deleted_count = 2;"
+  ],
+  "CompleteMcpOAuthRequest": [
+   "string authorization_code = 2;",
+   "string state_id = 1;"
+  ],
+  "CompleteMcpOAuthResponse": [
+   "string account_key = 2;",
+   "string post_auth_return_url = 1;"
+  ],
+  "CompleteOnePasswordConnectionRequest": [
+   "string account_email = 4;",
+   "string account_url = 5;",
+   "string account_uuid = 3;",
+   "string mint_ticket = 1;",
+   "string service_account_token = 2;"
+  ],
+  "CompleteSandBoxStoreMultipartWritesRequest": [
+   "repeated SandBoxStoreMultipartWriteCompletion completions = 1;"
+  ],
+  "CompleteSandBoxStoreMultipartWritesResponse": [
+   "repeated SandBoxStoreMultipartWriteResult results = 1;"
+  ],
+  "ConfigureSpendLimitAction": [
+   "string confirm_label = 1;"
+  ],
+  "ConfirmationDialogue": [
+   "bool blocks_submission = 4;",
+   "optional AvailableModelsResponse.ConfirmationDialogue.Presentation presentation = 5;",
+   "string body = 2;",
+   "string key = 3;",
+   "string title = 1;"
+  ],
+  "CreateGrokBotAgentFromTemplateRequest": [
+   "optional GrokBotFirstPartyTemplate first_party_template = 4;",
+   "optional bool setup_delegation_supported = 6;",
+   "optional string creator_context = 5;",
+   "optional uint32 expected_active_version = 3;",
+   "string agent_id = 2;",
+   "string share_id = 1;"
+  ],
+  "CreateGrokBotAgentFromTemplateResponse": [
+   "GrokBotAgent agent = 1;",
+   "bool conversational_setup_enabled = 4;",
+   "bool getting_started_trusted = 5;",
+   "bool setup_handled_by_server = 3;",
+   "optional string blob_get_url = 2;"
+  ],
+  "CreateGrokBotAgentRequest": [
+   "GrokBotAgentHarnessKind harness = 9;",
+   "optional bool introduction_suppressed = 11;",
+   "optional bool kickstart_requested = 10;",
+   "optional string avatar_data_url = 7;",
+   "optional string language = 14;",
+   "optional string origin = 13;",
+   "optional string purpose = 12;",
+   "string agent_id = 8;",
+   "string avatar_color = 6;",
+   "string avatar_shape = 5;",
+   "string description = 3;",
+   "string legacy_agent_id = 1;",
+   "string name = 2;",
+   "string title = 4;"
+  ],
+  "CreateGrokBotAgentResponse": [
+   "GrokBotAgent agent = 1;",
+   "GrokBotAgentHarnessKind harness = 2;"
+  ],
+  "CreateGrokBotMarketplaceCategoryInternalRequest": [
+   "string name = 1;"
+  ],
+  "CreateGrokBotMarketplaceCreatorInternalRequest": [
+   "string name = 1;",
+   "string profile_photo_url = 2;"
+  ],
+  "CreateGrokBotMarketplaceListingInternalRequest": [
+   "int64 creator_id = 6;",
+   "int64 template_id = 1;",
+   "repeated int64 category_ids = 7;",
+   "string category = 3;",
+   "string slug = 2;"
+  ],
+  "CreateGrokBotRoomRequest": [
+   "repeated int32 human_member_user_ids = 5;",
+   "repeated string member_agent_ids = 4;",
+   "string agent_id = 1;",
+   "string description = 3;",
+   "string name = 2;"
+  ],
+  "CreateGrokBotRoomResponse": [
+   "GrokBotAgent agent = 1;"
+  ],
+  "CreateGrokBotTemplateRequest": [
+   "optional GrokBotTemplateVisibility requested_visibility = 10;",
+   "optional int64 blob_byte_size = 7;",
+   "optional string blob_content_type = 6;",
+   "string avatar_color = 3;",
+   "string avatar_shape = 2;",
+   "string description = 8;",
+   "string name = 1;",
+   "string source_agent_id = 5;"
+  ],
+  "CreateGrokBotTemplateResponse": [
+   "GrokBotTemplate template = 1;",
+   "optional string blob_put_url = 2;",
+   "uint32 version = 3;"
+  ],
+  "CredentialTargetRule": [
+   "CredentialTargetRuleKind kind = 1;",
+   "int32 port = 4;",
+   "string host = 3;",
+   "string registrable_domain = 5;",
+   "string scheme = 2;"
+  ],
+  "CursorBlameSettings": [
+   "bool enabled = 1;"
+  ],
+  "CursorIgnoreControls": [
+   "bool hierarchical_enabled = 1;",
+   "bool ignore_symlinks = 2;"
+  ],
+  "DailySpendByCategory": [
+   "int32 spend_cents = 3;",
+   "int64 day = 1;",
+   "int64 total_tokens = 4;",
+   "string category = 2;"
+  ],
+  "DashboardAction": [
+   "optional string success_message = 3;",
+   "string action = 1;"
+  ],
+  "DataRetentionPolicy": [
+   "DataRetentionPolicy.Indefinite indefinite = 1;",
+   "DataRetentionPolicy.Limited limited = 2;",
+   "uint32 hours = 1;"
+  ],
+  "DeeplinkControls": [
+   "bool allow_public_deeplinks = 2;",
+   "bool enabled = 1;"
+  ],
+  "DeleteGrokBotAgentAutomationRequest": [
+   "optional string time_zone = 3;",
+   "string agent_id = 1;",
+   "string automation_id = 2;"
+  ],
+  "DeleteGrokBotAgentAutomationResponse": [
+   "repeated GrokBotAgentAutomation automations = 1;"
+  ],
+  "DeleteGrokBotAgentRequest": [
+   "string id = 1;"
+  ],
+  "DeleteGrokBotMarketplaceListingInternalRequest": [
+   "int64 listing_id = 1;"
+  ],
+  "DeleteGrokBotSecretRequest": [
+   "string id = 1;",
+   "string name = 2;"
+  ],
+  "DeleteGrokBotTemplateRequest": [
+   "string share_id = 1;"
+  ],
+  "DeleteGrokBotUserFormVaultEntryRequest": [
+   "string entry_id = 1;"
+  ],
+  "DeleteMcpOAuthAccountRequest": [
+   "int32 server_id = 1;",
+   "string account_key = 2;"
+  ],
+  "DeleteMcpOAuthTokenRequest": [
+   "optional string service_account_id = 2;",
+   "optional string source = 3;",
+   "string account_key = 4;",
+   "string server_url = 1;"
+  ],
+  "DeleteOnePasswordConnectionRequest": [
+   "string connection_id = 1;"
+  ],
+  "DeleteTeamSandSetupManifestRequest": [
+   "string expected_etag = 2;",
+   "string manifest_id = 1;"
+  ],
+  "DeliverGrokBotRoomMemberTurnResultRequest": [
+   "GrokBotRoomMemberTurnOutcome outcome = 4;",
+   "repeated string messages = 5;",
+   "string error = 6;",
+   "string member_agent_id = 3;",
+   "string nonce = 2;",
+   "string room_id = 1;"
+  ],
+  "DeliverGrokBotRoomMemberTurnResultResponse": [
+   "GrokBotRoomMemberTurnResultIntake intake = 1;"
+  ],
+  "DenyOnePasswordCredentialRequestRequest": [
+   "SandCredentialDecisionHarness harness = 3;",
+   "string agent_id = 2;",
+   "string entry_id = 1;"
+  ],
+  "DiscardGrokBotDraftRequest": [
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 3;"
+  ],
+  "DiscardGrokBotDraftResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "DismissGrokBotUserFormRequest": [
+   "GrokBotUserFormClientPlatform platform = 5;",
+   "GrokBotUserFormDismissMode mode = 3;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 4;"
+  ],
+  "DismissGrokBotUserFormResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "DismissGrokBotWidgetRequest": [
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 3;"
+  ],
+  "DismissGrokBotWidgetResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "DownloadIssueTracesRequest": [
+   "int32 limit = 2;",
+   "string token = 1;"
+  ],
+  "DownloadIssueTracesResponse": [
+   "bytes data = 1;",
+   "int32 total_traces = 2;",
+   "int64 total_bytes = 3;"
+  ],
+  "EffectivePlugin": [
+   ".google.protobuf.Struct configured_variables = 7;",
+   "EffectivePluginInstallMode install_mode = 10;",
+   "Plugin plugin = 1;",
+   "bool has_team_configured_variables = 8;",
+   "bool is_enabled = 4;",
+   "bool is_team_required = 3;",
+   "optional string inline_content_json = 9;",
+   "optional string pinned_git_ref = 6;",
+   "repeated string configured_variable_keys = 11;"
+  ],
+  "EndGrokBotBoxHandoffRequest": [
+   "GrokBotBoxHandBackTrigger trigger = 3;",
+   "string agent_id = 1;",
+   "string request_id = 2;"
+  ],
+  "EndGrokBotBoxHandoffResponse": [
+   "bool dispatched = 1;",
+   "optional string workflow_id = 2;"
+  ],
+  "EnsureGrokBotBoxHarnessMigrationPassRequest": [
+   "string operation_id = 1;"
+  ],
+  "EnsureGrokBotBoxHarnessMigrationPassResponse": [
+   "GrokBotBoxHarnessMigrationPassState state = 1;"
+  ],
+  "EnsureSandBoxRequest": [
+   "optional bool wake = 2;"
+  ],
+  "EnsureSandBoxResponse": [
+   "SandBoxRunState run_state = 13;",
+   "optional bool image_update_available = 9;",
+   "string cluster = 1;",
+   "string exec_daemon_auth_token = 5;",
+   "string exec_daemon_url = 6;",
+   "string fork_vnc_base_url = 12;",
+   "string gateway_token = 11;",
+   "string gateway_url = 10;",
+   "string network_token = 4;",
+   "string pod_id = 3;",
+   "string tenant_id = 2;",
+   "string terminals_folder = 8;",
+   "string vnc_url = 7;"
+  ],
+  "EnsureSandBoxWindowRequest": [
+   "int32 window_index = 2;"
+  ],
+  "EnumParameterDefinition": [
+   "optional bool blocked_by_admin_allowlist = 4;",
+   "optional bool increases_model_cost = 3;",
+   "optional string display_name = 2;",
+   "optional string markdown_tooltip = 5;",
+   "repeated AvailableModelsResponse.ModelPickerBadge model_picker_badges = 6;",
+   "repeated ModelParameterDefinition.EnumParameterDefinition.EnumParameterValue values = 1;",
+   "string value = 1;"
+  ],
+  "EnumParameterValue": [
+   "optional bool blocked_by_admin_allowlist = 4;",
+   "optional bool increases_model_cost = 3;",
+   "optional string display_name = 2;",
+   "optional string markdown_tooltip = 5;",
+   "repeated AvailableModelsResponse.ModelPickerBadge model_picker_badges = 6;",
+   "string value = 1;"
+  ],
+  "EnvironmentJsonFileLocation": [
+   "string path = 2;",
+   "string repo_url = 1;"
+  ],
+  "EnvironmentRepoConfig": [
+   "optional EnvironmentJsonFileLocation environment_json_location = 2;",
+   "repeated EnvironmentRepoEntry repos = 1;"
+  ],
+  "EnvironmentRepoEntry": [
+   "optional string git_enterprise_uuid = 3;",
+   "string repo_url = 1;",
+   "string scm_repo_node_id = 2;"
+  ],
+  "ErrorButton": [
+   "ClientAction client_action = 9;",
+   "ConfigureSpendLimitAction configure_spend_limit = 4;",
+   "DashboardAction dashboard_action = 7;",
+   "ReloadWindowAction reload_window = 8;",
+   "SwitchModelAction switch_model = 3;",
+   "UpgradeAction upgrade = 2;",
+   "UpgradeChoice upgrade_choice = 6;",
+   "UrlAction url = 5;",
+   "string label = 1;"
+  ],
+  "EventData": [
+   "bool bool_value = 3;",
+   "double double_value = 4;",
+   "int64 int_value = 2;",
+   "string string_value = 1;"
+  ],
+  "ExecuteSandMcpToolRequest": [
+   ".google.protobuf.Struct args = 3;",
+   "optional GrokBotPluginScope grok_bot_plugin_scope = 8;",
+   "optional string mcp_config_json = 7;",
+   "string agent_id = 5;",
+   "string server_identifier = 1;",
+   "string tool_call_id = 4;",
+   "string tool_name = 2;",
+   "string turn_id = 6;"
+  ],
+  "ExecuteSandMcpToolResponse": [
+   ".agent.v1.McpResult result = 1;"
+  ],
+  "ExtensionInstallCooldownSettings": [
+   "int32 cooldown_hours = 1;"
+  ],
+  "ExtensionSigningSettings": [
+   "bool verification_enabled = 1;"
+  ],
+  "FeatureModelConfig": [
+   "repeated string best_of_n_default_models = 3;",
+   "repeated string fallback_models = 2;",
+   "string default_model = 1;"
+  ],
+  "FirstPartyPendingModel": [
+   "optional int64 enables_at = 2;",
+   "string mcid = 1;"
+  ],
+  "FirstPartyPluginConfiguration": [
+   "FirstPartyPluginMode mode = 1;",
+   "repeated string allowed_plugin_ids = 2;"
+  ],
+  "FreeBestOfNPromotion": [
+   "int32 trials_remaining = 2;",
+   "int32 trials_used = 1;"
+  ],
+  "GenerateImageReferenceImage": [
+   "string data = 1;",
+   "string mime_type = 2;"
+  ],
+  "GetAggregatedUsageEventsRequest": [
+   "int32 team_id = 1;",
+   "optional int32 user_id = 4;",
+   "optional int64 end_date = 3;",
+   "optional int64 start_date = 2;"
+  ],
+  "GetAggregatedUsageEventsResponse": [
+   "double percent_of_burst_used = 7;",
+   "double total_cents = 6;",
+   "double total_cost_cents = 6;",
+   "int64 cache_read_tokens = 5;",
+   "int64 cache_write_tokens = 4;",
+   "int64 input_tokens = 2;",
+   "int64 output_tokens = 3;",
+   "int64 total_cache_read_tokens = 5;",
+   "int64 total_cache_write_tokens = 4;",
+   "int64 total_input_tokens = 2;",
+   "int64 total_output_tokens = 3;",
+   "optional double request_cost = 7;",
+   "optional double total_request_cost = 8;",
+   "optional int32 tier = 8;",
+   "repeated GetAggregatedUsageEventsResponse.ModelUsageAggregation aggregations = 1;",
+   "string model_intent = 1;"
+  ],
+  "GetAvailableMcpServersRequest": [
+   "optional GrokBotPluginScope grok_bot_plugin_scope = 1;",
+   "optional string grok_bot_agent_id = 2;"
+  ],
+  "GetAvailableMcpServersResponse": [
+   "McpServedBy served_by = 19;",
+   "bool disabled_by_team_admin_policy = 14;",
+   "bool enabled = 4;",
+   "bool has_static_credential_headers = 18;",
+   "bool is_required = 12;",
+   "bool is_team_server = 3;",
+   "bool is_unseen = 10;",
+   "bool managed_by_team_plugin_policy = 13;",
+   "bool user_has_access_token = 3;",
+   "int32 id = 1;",
+   "optional bool user_has_access_token = 11;",
+   "optional int32 owning_team_id = 16;",
+   "optional int64 plugin_id = 9;",
+   "optional string command = 6;",
+   "optional string server_identifier = 15;",
+   "optional string url = 8;",
+   "repeated GetAvailableMcpServersResponse.McpAccountInfo accounts = 17;",
+   "repeated GetAvailableMcpServersResponse.McpServerInfo servers = 1;",
+   "repeated string args = 7;",
+   "string account_key = 1;",
+   "string name = 2;",
+   "string server_identifier = 2;",
+   "string type = 5;"
+  ],
+  "GetBackgroundComposerUserSettingsRequest": [
+   "CloudAgentRequestScope expected_scope = 1;"
+  ],
+  "GetBackgroundComposerUserSettingsResponse": [
+   "optional AutoCreatePrSetting auto_create_pr_setting = 5;",
+   "optional BackgroundComposerQuickActionSettings quick_action_settings = 11;",
+   "optional BackgroundComposerUserEgressPolicy egress_policy = 9;",
+   "optional CloudAgentEgressProtectionMode egress_protection_mode = 8;",
+   "optional CloudAgentModelSelection default_model_selection = 18;",
+   "optional GithubArtifactPostingMode github_artifact_posting = 7;",
+   "optional PrReviewOpenDestinationMode pr_review_open_destination = 6;",
+   "optional PrReviewOpenSurfaceMode pr_review_open_surface = 16;",
+   "optional bool allow_private_workers = 12;",
+   "optional bool browser_use_enabled = 4;",
+   "optional bool ci_failure_followup_enabled = 3;",
+   "optional bool remote_control_enabled = 15;",
+   "optional bool slack_notifications_for_web_enabled = 2;",
+   "optional int32 ask_question_auto_answer_timeout_minutes = 19;",
+   "optional string branch_prefix = 10;",
+   "optional string default_environment_public_id = 13;",
+   "optional string model_name = 1;",
+   "repeated BackgroundComposerDefaultEnvironmentSetting default_environment_settings = 14;",
+   "repeated string sidebar_named_agent_ids = 17;"
+  ],
+  "GetBulkTeamMemberSandBoxOperationStatusRequest": [
+   "int32 team_id = 1;",
+   "string operation_id = 2;"
+  ],
+  "GetBulkTeamMemberSandBoxOperationStatusResponse": [
+   "BulkTeamMemberSandBoxAction action = 2;",
+   "BulkTeamMemberSandBoxOperationState state = 3;",
+   "repeated BulkTeamMemberSandBoxOperationItem items = 10;",
+   "string operation_id = 1;",
+   "uint32 failed_count = 9;",
+   "uint32 queued_count = 5;",
+   "uint32 running_count = 6;",
+   "uint32 skipped_count = 8;",
+   "uint32 succeeded_count = 7;",
+   "uint32 total_count = 4;"
+  ],
+  "GetCanvasPayloadRequest": [
+   "string canvas_id = 2;",
+   "string store_id = 1;"
+  ],
+  "GetCanvasPayloadResponse": [
+   "CloudCanvasMetadata metadata = 1;",
+   "bytes render_bundle_gzip = 2;",
+   "optional bytes data_json = 3;"
+  ],
+  "GetCurrentPeriodUsageRequest": [
+   "optional bool include_pooled_usage = 2;",
+   "optional int32 team_id = 1;"
+  ],
+  "GetCurrentPeriodUsageResponse": [
+   "GetCurrentPeriodUsageResponse.PlanUsage plan_usage = 3;",
+   "GetCurrentPeriodUsageResponse.SpendLimitUsage spend_limit_usage = 4;",
+   "bool enabled = 6;",
+   "int32 bonus_spend = 3;",
+   "int32 included_spend = 2;",
+   "int32 individual_remaining = 7;",
+   "int32 individual_used = 6;",
+   "int32 limit = 5;",
+   "int32 remaining = 4;",
+   "int32 total_spend = 1;",
+   "int32 trials_remaining = 2;",
+   "int32 trials_used = 1;",
+   "int64 billing_cycle_end = 2;",
+   "int64 billing_cycle_start = 1;",
+   "optional GetCurrentPeriodUsageResponse.FreeBestOfNPromotion free_best_of_n_promotion = 8;",
+   "optional bool remaining_bonus = 6;",
+   "optional double api_percent_used = 13;",
+   "optional double auto_percent_used = 12;",
+   "optional double total_percent_used = 14;",
+   "optional int32 api_limit = 11;",
+   "optional int32 api_spend = 9;",
+   "optional int32 auto_limit = 10;",
+   "optional int32 auto_spend = 8;",
+   "optional int32 display_threshold = 5;",
+   "optional int32 individual_limit = 5;",
+   "optional int32 overall_limit = 9;",
+   "optional int32 overall_remaining = 11;",
+   "optional int32 overall_used = 10;",
+   "optional int32 pooled_limit = 2;",
+   "optional int32 pooled_remaining = 4;",
+   "optional int32 pooled_used = 3;",
+   "optional string auto_model_selected_display_message = 11;",
+   "optional string bonus_tooltip = 7;",
+   "optional string named_model_selected_display_message = 12;",
+   "repeated string auto_bucket_models = 13;",
+   "string display_message = 7;",
+   "string limit_type = 8;"
+  ],
+  "GetDailySpendByCategoryRequest": [
+   "SpendGroupByCategory group_by = 5;",
+   "int64 period_end_ms = 4;",
+   "int64 period_start_ms = 3;",
+   "optional SpendType spend_type = 6;",
+   "optional int32 team_id = 1;",
+   "optional int32 user_id = 2;",
+   "optional string automation_id = 9;",
+   "optional string automation_managed_type = 10;",
+   "optional string client_type = 11;",
+   "optional string cloud_agent_id = 8;",
+   "optional string service_account_id = 7;",
+   "repeated string products = 12;"
+  ],
+  "GetDailySpendByCategoryResponse": [
+   "optional int32 effective_limit_cents = 3;",
+   "repeated DailySpendByCategory daily_spend = 1;",
+   "repeated string categories = 2;"
+  ],
+  "GetEffectiveUserPluginsRequest": [
+   "bool exclude_configured_variables = 4;",
+   "optional bool use_replica = 1;",
+   "optional int32 team_id = 2;"
+  ],
+  "GetEffectiveUserPluginsResponse": [
+   "repeated EffectivePlugin plugins = 1;",
+   "repeated Marketplace marketplaces = 2;"
+  ],
+  "GetFirstWindowStatsigDecisionRequest": [
+   "optional ClientOS operating_system = 1;"
+  ],
+  "GetFirstWindowStatsigDecisionResponse": [
+   "string reason = 2;",
+   "string variant = 1;"
+  ],
+  "GetGrokBotAgentPluginFileRequest": [
+   "int64 plugin_id = 2;",
+   "string agent_id = 1;",
+   "string path = 3;"
+  ],
+  "GetGrokBotAgentPluginFileResponse": [
+   "string content = 1;"
+  ],
+  "GetGrokBotAgentPluginsRequest": [
+   "bool include_mcp_config = 2;",
+   "string agent_id = 1;"
+  ],
+  "GetGrokBotAgentPluginsResponse": [
+   "optional GrokBotAgentMarketplace marketplace = 1;",
+   "repeated GrokBotAgentPlugin plugins = 2;"
+  ],
+  "GetGrokBotHarnessMigrationStatusInternalRequest": [
+   "string owner_auth_id = 1;"
+  ],
+  "GetGrokBotHarnessMigrationStatusInternalResponse": [
+   "GrokBotHarnessMigrationRolloutStatus rollout = 1;",
+   "bool pass_history_available = 5;",
+   "repeated GrokBotHarnessMigrationAgentStatus agents = 3;",
+   "repeated GrokBotHarnessMigrationPassStatus passes = 4;",
+   "string hold_state = 2;"
+  ],
+  "GetGrokBotMarketplaceCategoryInternalRequest": [
+   "int64 category_id = 1;"
+  ],
+  "GetGrokBotMarketplaceCreatorInternalRequest": [
+   "int64 creator_id = 1;"
+  ],
+  "GetGrokBotMarketplaceListingInternalRequest": [
+   "int64 listing_id = 1;"
+  ],
+  "GetGrokBotMarketplaceListingSourceTemplateInternalRequest": [
+   "int64 listing_id = 1;"
+  ],
+  "GetGrokBotMarketplaceListingSourceTemplateInternalResponse": [
+   "int64 template_version_id = 2;",
+   "string recipe_json = 1;",
+   "uint32 version = 3;"
+  ],
+  "GetGrokBotMarketplaceListingTemplateInternalRequest": [
+   "int64 listing_id = 1;"
+  ],
+  "GetGrokBotMarketplaceListingTemplateInternalResponse": [
+   "string recipe_json = 1;"
+  ],
+  "GetGrokBotRuntimeCapabilitiesResponse": [
+   "GrokBotRuntimeCapabilities capabilities = 1;"
+  ],
+  "GetGrokBotSendStatusRequest": [
+   "string agent_id = 1;",
+   "string message_id = 2;",
+   "string session_id = 3;"
+  ],
+  "GetGrokBotSendStatusResponse": [
+   "GrokBotSendStatus status = 1;",
+   "optional int64 accepted_at_ms = 4;",
+   "optional string echo_entry_id = 2;",
+   "optional string rejection_code = 3;"
+  ],
+  "GetGrokBotSlackInstallStateRequest": [
+   "string agent_id = 1;"
+  ],
+  "GetGrokBotSlackInstallStateResponse": [
+   "GrokBotSlackInstallStatus status = 1;",
+   "bool needs_manifest_update = 5;",
+   "bool pending_reinstall_approval = 6;",
+   "optional bool approval_request_filed = 8;",
+   "optional string oauth_authorize_url = 7;",
+   "optional string slack_team_id = 2;",
+   "optional string workspace_name = 3;",
+   "repeated GrokBotSlackWorkspace workspaces = 4;"
+  ],
+  "GetGrokBotTemplateExportPolicyResponse": [
+   "optional bool has_team = 2;",
+   "optional string export_policy = 1;"
+  ],
+  "GetGrokBotTemplateForSourceAgentRequest": [
+   "string source_agent_id = 1;"
+  ],
+  "GetGrokBotTemplateForSourceAgentResponse": [
+   "optional GrokBotTemplate template = 1;",
+   "optional bool has_team = 3;",
+   "optional string export_policy = 2;"
+  ],
+  "GetGrokBotTemplateImportDetailsRequest": [
+   "string share_id = 1;"
+  ],
+  "GetGrokBotTemplateImportDetailsResponse": [
+   "GrokBotTemplate template = 1;",
+   "string blob_get_url = 2;",
+   "string creator_display_name = 4;",
+   "uint32 expected_active_version = 3;"
+  ],
+  "GetGrokBotTemplateVersionRequest": [
+   "string share_id = 1;",
+   "uint32 version = 2;"
+  ],
+  "GetGrokBotTemplateVersionResponse": [
+   "GrokBotTemplateVisibility visibility = 6;",
+   "bool active = 2;",
+   "int64 created_at_ms = 3;",
+   "string blob_get_url = 5;",
+   "string blob_object_key = 4;",
+   "uint32 version = 1;"
+  ],
+  "GetGrokBotUserMcpSettingsResponse": [
+   "GrokBotUserMcpSettings settings = 1;"
+  ],
+  "GetGrokBotUserRuntimeSettingsResponse": [
+   "GrokBotUserRuntimeSettings settings = 1;"
+  ],
+  "GetHardLimitRequest": [
+   "optional int32 team_id = 1;"
+  ],
+  "GetHardLimitResponse": [
+   "bool has_pending_setup_onboarding_credit_claim = 6;",
+   "bool is_dynamic_team_limit = 5;",
+   "bool is_setup_promo_active = 7;",
+   "bool no_usage_based_allowed = 2;",
+   "bool on_demand_spend_disabled_by_organization = 10;",
+   "int32 hard_limit = 1;",
+   "int32 per_user_monthly_limit_dollars = 4;",
+   "optional bool per_user_first_party_models_additional_budget_unlimited = 12;",
+   "optional int32 hard_limit_per_user = 3;",
+   "optional int32 per_user_first_party_models_additional_budget_dollars = 11;",
+   "optional int32 setup_promo_amount_cents = 8;",
+   "optional int32 setup_promo_credit_validity_days = 9;"
+  ],
+  "GetManagedSkillsResponse": [
+   "repeated ManagedSkill skills = 1;"
+  ],
+  "GetMcpConfigRequest": [
+   "bool redact_secrets = 3;",
+   "bool team_scope = 1;",
+   "int32 team_id = 2;"
+  ],
+  "GetMcpConfigResponse": [
+   "string config_json = 1;"
+  ],
+  "GetMeRequest": [
+   "optional bool include_mobile_app_status = 3;",
+   "optional int32 team_id = 1;",
+   "optional string source_site_hostname = 2;"
+  ],
+  "GetMeResponse": [
+   "int32 user_id = 2;",
+   "optional bool cursor_review_onboarding_use_cursor_github_app = 14;",
+   "optional bool has_active_mobile_session = 18;",
+   "optional bool is_enterprise_user = 9;",
+   "optional bool is_team_admin = 17;",
+   "optional int32 team_id = 7;",
+   "optional int64 organization_id = 15;",
+   "optional string country = 12;",
+   "optional string created_at = 8;",
+   "optional string email = 3;",
+   "optional string email_domain_type = 11;",
+   "optional string first_name = 4;",
+   "optional string last_name = 5;",
+   "optional string organization_public_id = 16;",
+   "optional string profile_picture_url = 13;",
+   "optional string public_user_id = 19;",
+   "optional string team_name = 10;",
+   "optional string workos_id = 6;",
+   "string auth_id = 1;"
+  ],
+  "GetMonthlyBillingCycleRequest": [
+   "optional int32 team_id = 1;"
+  ],
+  "GetMonthlyBillingCycleResponse": [
+   "int64 end_date_epoch_millis = 2;",
+   "int64 start_date_epoch_millis = 1;"
+  ],
+  "GetPluginMcpConfigRequest": [
+   "int64 plugin_id = 1;"
+  ],
+  "GetPluginMcpConfigResponse": [
+   "string commit_sha = 2;",
+   "string config_json = 1;"
+  ],
+  "GetPublicGrokBotMarketplaceListingRequest": [
+   "string slug = 1;"
+  ],
+  "GetPublicGrokBotMarketplaceListingResponse": [
+   "PublicGrokBotMarketplaceListing listing = 1;",
+   "string template_get_url = 2;"
+  ],
+  "GetPublicGrokBotTemplateRequest": [
+   "string share_id = 1;"
+  ],
+  "GetPublicGrokBotTemplateResponse": [
+   "GrokBotTemplate template = 1;",
+   "string owner_display_name = 2;"
+  ],
+  "GetSandAccessStatusResponse": [
+   "GetSandAccessStatusResponse.SandAccessBlockReason block_reason = 3;",
+   "GetSandAccessStatusResponse.SandAccessState state = 1;",
+   "GetSandAccessStatusResponse.SandPurchaseChannel purchase_channel = 2;",
+   "bool can_skip_onboarding = 10;",
+   "bool privacy_disclaimer_required = 9;",
+   "bool pro_and_super_grok_plans_grant_access = 11;",
+   "bool unpaid_admin_needs_paid_seat = 7;",
+   "optional bool is_paid_trial_plan = 6;",
+   "repeated string purchasable_tiers = 4;"
+  ],
+  "GetSandBoxRunStateResponse": [
+   "SandBoxRunState state = 1;",
+   "optional bool image_update_available = 2;"
+  ],
+  "GetSandBoxUpgradeScheduleResponse": [
+   "SandBoxUpgradeSchedule schedule = 1;"
+  ],
+  "GetSandMachineMessagesEnabledRequest": [
+   "string machine_id = 1;"
+  ],
+  "GetSandMachineMessagesEnabledResponse": [
+   "bool messages_enabled = 1;"
+  ],
+  "GetSandTrialClaimStatusResponse": [
+   "GetSandTrialClaimStatusResponse.SandTrialClaimStatus status = 1;"
+  ],
+  "GetSandUsageStatusResponse": [
+   ".google.protobuf.Timestamp current_period_start = 1;",
+   ".google.protobuf.Timestamp next_reset_timestamp_utc = 2;",
+   "bool has_available_usage = 7;",
+   "bool has_non_zero_included_limit = 8;",
+   "bool included_limit_zero = 4;",
+   "bool is_team_seat = 16;",
+   "bool sand_trial_cancelable = 11;",
+   "bool uses_pooled_enterprise_allowance = 6;",
+   "int64 available_banked_reset_count = 5;",
+   "optional .google.protobuf.Timestamp sand_trial_expires_at = 10;",
+   "optional SandOnDemandSettings on_demand_settings = 13;",
+   "optional SandUpgradeRecommendation upgrade_recommendation = 9;",
+   "optional double usage_percent = 3;",
+   "optional string grok_plan_label = 15;",
+   "optional string included_usage_super_grok_plan = 14;",
+   "repeated SandUpgradeRecommendation upgrade_recommendations = 12;",
+   "string cursor_plan_name = 17;"
+  ],
+  "GetTeamAdminSettingsRequest": [
+   "optional int32 team_id = 1;"
+  ],
+  "GetTeamAdminSettingsResponse": [
+   "AutoReviewInstructions auto_review = 49;",
+   "AutoReviewRunModeReset auto_review_run_mode_reset = 66;",
+   "AutoRunControls auto_run_controls = 3;",
+   "CursorIgnoreControls cursor_ignore_controls = 4;",
+   "RemoteControlV2Policy remote_control_v2_policy = 71;",
+   "SandGroupAccessMode sand_group_access_mode = 68;",
+   "bool dot_cursor_protection = 5;",
+   "optional AllowedMCPConfiguration allowed_mcp_configuration = 6;",
+   "optional AttributionControls attribution_controls = 31;",
+   "optional BackgroundAgentSettings background_agent_settings = 7;",
+   "optional BitbucketIntegrationSettings bitbucket_integration_settings = 51;",
+   "optional BrowserSettings browser_settings = 38;",
+   "optional CliSettings cli_settings = 8;",
+   "optional CommandDeeplinkControls command_deeplink_controls = 11;",
+   "optional CursorBlameSettings cursor_blame_settings = 25;",
+   "optional DeeplinkControls deeplink_controls = 12;",
+   "optional ExtensionInstallCooldownSettings extension_install_cooldown_settings = 48;",
+   "optional ExtensionSigningSettings extension_signing_settings = 28;",
+   "optional FirstPartyPluginConfiguration first_party_plugin_configuration = 30;",
+   "optional GithubIntegrationSettings github_integration_settings = 13;",
+   "optional GitlabIntegrationSettings gitlab_integration_settings = 17;",
+   "optional GlassSettings glass_settings = 33;",
+   "optional JiraIntegrationSettings jira_integration_settings = 36;",
+   "optional LinearIntegrationSettings linear_integration_settings = 15;",
+   "optional LlmGatewaySettings llm_gateway = 59;",
+   "optional LocalToolControls local_tool_controls = 60;",
+   "optional MCPControls mcp_controls = 9;",
+   "optional ModelAllowlist model_allowlist = 35;",
+   "optional PrivateInferenceSettings private_inference = 70;",
+   "optional PromptDeeplinkControls prompt_deeplink_controls = 10;",
+   "optional PublicProfileSettings public_profile_settings = 50;",
+   "optional PullRequestPreferences pull_request_preferences = 37;",
+   "optional SandActionAuditSettings sand_action_audit_settings = 61;",
+   "optional SandAutoReviewControls sand_auto_review_controls = 69;",
+   "optional SandLocalEgressControls sand_local_egress_controls = 72;",
+   "optional SandNetworkControls sand_network_controls = 64;",
+   "optional SandOnboardingState sand_onboarding = 62;",
+   "optional SharedCanvasSettings shared_canvas_settings = 42;",
+   "optional SharedConversationSettings shared_conversation_settings = 21;",
+   "optional SlackIntegrationSettings slack_integration_settings = 14;",
+   "optional TeamAdminNewChatModelResetSettings new_chat_model_reset_settings = 34;",
+   "optional UserAgentStoreSkillsSyncSettings user_agent_store_skills_sync_settings = 65;",
+   "optional WorkspaceTrustControls workspace_trust_controls = 16;",
+   "optional bool allow_third_party_plugin_imports = 32;",
+   "optional bool allow_user_local_plugin_imports = 44;",
+   "optional bool browser_features = 18;",
+   "optional bool byok_disabled = 19;",
+   "optional bool dashboard_analytics_requires_admin = 20;",
+   "optional bool disable_conversation_insights = 24;",
+   "optional bool enforce_hooks_readiness = 58;",
+   "optional bool enforce_invite_domain_on_accept = 29;",
+   "optional bool enterprise_grok_bot_trial_available = 67;",
+   "optional bool marketplace_leaderboard_disabled = 52;",
+   "optional bool mirror_sandbox_allowlist_for_egress = 40;",
+   "optional bool models_auto_only = 54;",
+   "optional bool new_chat_nudge_all_to_smart_auto = 53;",
+   "optional bool origin_disabled = 63;",
+   "optional bool permissions_file_overrides_auto_run = 47;",
+   "optional bool restrict_invites_to_admins = 56;",
+   "optional bool viewer_can_invite_members = 57;",
+   "optional int32 invite_link_max_ttl_seconds = 43;",
+   "optional string allowed_extensions = 22;",
+   "optional string new_chat_nudge_all_to_smart_auto_optimize_for = 55;",
+   "optional string remote_permissions_file_path = 41;",
+   "repeated string allowed_models = 1;",
+   "repeated string blocked_models = 2;",
+   "repeated string browser_origin_allowlist = 23;",
+   "repeated string cloud_agent_egress_allowlist = 39;",
+   "repeated string local_permissions_file_path = 45;",
+   "repeated string network_allowlist = 27;",
+   "repeated string network_denylist = 26;",
+   "repeated string remote_permissions_file_paths = 46;"
+  ],
+  "GetTeamMemberSandBoxMigrationStatusRequest": [
+   "int32 team_id = 1;",
+   "int32 user_id = 2;",
+   "string operation_id = 3;"
+  ],
+  "GetTeamMemberSandBoxMigrationStatusResponse": [
+   "optional SandBoxMigrationEvent event = 1;"
+  ],
+  "GetTeamMembersRequest": [
+   "int32 team_id = 1;"
+  ],
+  "GetTeamMembersResponse": [
+   "bool is_scim_synced = 3;",
+   "int32 user_id = 2;",
+   "repeated TeamMember team_members = 1;"
+  ],
+  "GetTeamPluginPopularityRequest": [
+   "int32 team_id = 1;",
+   "optional bool use_replica = 2;"
+  ],
+  "GetTeamPluginPopularityResponse": [
+   "repeated TeamPluginPopularityCount counts = 1;"
+  ],
+  "GetTeamsRequest": [
+   "optional bool active_only = 1;"
+  ],
+  "GetTeamsResponse": [
+   "repeated Team teams = 1;"
+  ],
+  "GetUserPrivacyModeRequest": [
+   "PrivacyMode inferred_privacy_mode = 1;",
+   "optional int32 team_id = 2;"
+  ],
+  "GetUserPrivacyModeResponse": [
+   "PrivacyMode privacy_mode = 1;",
+   "bool has_acknowledged_grace_period_disclaimer = 6;",
+   "bool is_enforced_by_team = 3;",
+   "bool is_not_migrated_to_server_source_of_truth = 4;",
+   "bool partner_data_share = 5;",
+   "int32 hours_remaining_in_grace_period = 2;"
+  ],
+  "GithubIntegrationSettings": [
+   "bool hidden = 1;"
+  ],
+  "GitlabIntegrationSettings": [
+   "bool hidden = 1;"
+  ],
+  "GlassSettings": [
+   "optional bool allow_all_team_members = 2;",
+   "repeated int32 allowed_user_ids = 1;"
+  ],
+  "GrokBotAccountAutomationGroup": [
+   "bool read_individually = 4;",
+   "bool unavailable = 3;",
+   "repeated GrokBotAgentAutomation automations = 2;",
+   "string agent_id = 1;"
+  ],
+  "GrokBotAgent": [
+   "GrokBotAgentKind kind = 19;",
+   "int64 created_at_ms = 10;",
+   "int64 updated_at_ms = 11;",
+   "optional GrokBotAgentVisibility visibility = 15;",
+   "optional bool viewer_is_owner = 17;",
+   "optional int32 team_id = 16;",
+   "optional string avatar_url = 9;",
+   "optional string avatar_version = 8;",
+   "optional string owner_display_name = 21;",
+   "repeated GrokBotRoomPerson people = 22;",
+   "repeated string member_agent_ids = 20;",
+   "string agent_id = 12;",
+   "string avatar_color = 7;",
+   "string avatar_shape = 6;",
+   "string description = 4;",
+   "string harness = 13;",
+   "string id = 1;",
+   "string legacy_agent_id = 2;",
+   "string name = 3;",
+   "string role = 14;",
+   "string title = 5;",
+   "string viewer_session_id = 18;"
+  ],
+  "GrokBotAgentAutomation": [
+   "string automation_id = 1;",
+   "string record_json = 2;"
+  ],
+  "GrokBotAgentAwaitingState": [
+   "int64 since_ms = 3;",
+   "string reason = 2;",
+   "string tab_id = 1;"
+  ],
+  "GrokBotAgentClientState": [
+   "bool hidden_from_sidebar = 11;",
+   "bool notifications_enabled = 9;",
+   "bool notify_on_updates_enabled = 10;",
+   "int64 updated_at_ms = 12;",
+   "optional int64 last_activity_at_ms = 4;",
+   "optional int64 last_viewed_at_ms = 2;",
+   "optional string last_entry_id = 5;",
+   "optional string last_entry_kind = 6;",
+   "optional string last_message_id = 7;",
+   "optional string last_message_preview = 8;",
+   "string agent_id = 1;",
+   "uint32 unread_count = 3;"
+  ],
+  "GrokBotAgentDefinition": [
+   "GrokBotUserMcpSettings mcp_settings = 8;",
+   "repeated GrokBotAgentAutomation routines = 6;",
+   "repeated GrokBotAgentDefinitionAgentRef member_of_rooms = 3;",
+   "repeated GrokBotAgentDefinitionAgentRef room_members = 2;",
+   "repeated GrokBotAgentDefinitionMcpServer mcp_servers = 9;",
+   "repeated GrokBotAgentDefinitionMemoryShard memory_shards = 5;",
+   "repeated GrokBotAgentDefinitionSession sessions = 1;",
+   "repeated GrokBotAgentDefinitionSkill recipe_skills = 7;",
+   "repeated GrokBotAgentDefinitionTemplateImport template_imports = 4;"
+  ],
+  "GrokBotAgentDefinitionAgentRef": [
+   "string agent_id = 2;",
+   "string harness = 4;",
+   "string id = 1;",
+   "string kind = 5;",
+   "string name = 3;"
+  ],
+  "GrokBotAgentDefinitionIdentity": [
+   "GrokBotAgentDefinitionSlack slack = 20;",
+   "bool has_custom_avatar = 12;",
+   "int32 user_id = 5;",
+   "int64 created_at_ms = 17;",
+   "int64 updated_at_ms = 18;",
+   "optional int32 team_id = 16;",
+   "optional int64 deleted_at_ms = 19;",
+   "string agent_id = 2;",
+   "string auth_id = 4;",
+   "string avatar_color = 11;",
+   "string avatar_shape = 10;",
+   "string description = 7;",
+   "string harness = 13;",
+   "string id = 1;",
+   "string kind = 14;",
+   "string legacy_agent_id = 3;",
+   "string name = 6;",
+   "string role = 9;",
+   "string title = 8;",
+   "string visibility = 15;"
+  ],
+  "GrokBotAgentDefinitionMcpServer": [
+   "int64 created_at_ms = 6;",
+   "optional string plugin_id = 5;",
+   "string id = 1;",
+   "string name = 2;",
+   "string scope = 4;",
+   "string type = 3;"
+  ],
+  "GrokBotAgentDefinitionMemoryShard": [
+   "GrokBotMemoryFolder folder = 6;",
+   "bool box_backfilled = 4;",
+   "int64 updated_at_ms = 5;",
+   "string scope = 1;",
+   "string scope_key = 2;",
+   "uint32 version = 3;"
+  ],
+  "GrokBotAgentDefinitionSession": [
+   "int64 created_at_ms = 3;",
+   "int64 updated_at_ms = 4;",
+   "optional int64 last_activity_at_ms = 5;",
+   "string box_key = 6;",
+   "string kind = 2;",
+   "string session_id = 1;"
+  ],
+  "GrokBotAgentDefinitionSkill": [
+   "string content = 3;",
+   "string description = 2;",
+   "string id = 1;"
+  ],
+  "GrokBotAgentDefinitionSlack": [
+   "bool linked = 1;",
+   "bool pending_admin_approval = 7;",
+   "bool pending_reinstall = 8;",
+   "optional int64 linked_at_ms = 6;",
+   "string app_id = 2;",
+   "string bot_user_id = 3;",
+   "string team_id = 4;",
+   "string workspace_name = 5;"
+  ],
+  "GrokBotAgentDefinitionTemplateImport": [
+   "int64 imported_at_ms = 4;",
+   "string import_type = 3;",
+   "string share_id = 7;",
+   "string template_id = 1;",
+   "string template_name = 5;",
+   "string template_version_id = 2;",
+   "uint32 template_version = 6;"
+  ],
+  "GrokBotAgentInlinePlugin": [
+   "string description = 3;",
+   "string display_name = 2;",
+   "string mcp_config_json = 4;",
+   "string name = 1;"
+  ],
+  "GrokBotAgentLiveActivity": [
+   "string call_id = 5;",
+   "string detail = 3;",
+   "string kind = 1;",
+   "string target = 4;",
+   "string tool = 2;"
+  ],
+  "GrokBotAgentLiveState": [
+   "bool has_running_subagents = 13;",
+   "bool is_composing_message = 3;",
+   "bool is_retrying = 4;",
+   "bool is_running = 2;",
+   "int64 stale_after_ms = 8;",
+   "int64 updated_at_ms = 7;",
+   "optional GrokBotAgentAwaitingState awaiting = 6;",
+   "optional GrokBotAgentLiveActivity activity = 5;",
+   "optional string active_group_member_id = 12;",
+   "optional string box_handoff_instruction = 10;",
+   "optional string box_handoff_request_id = 9;",
+   "string agent_id = 1;",
+   "string session_id = 11;"
+  ],
+  "GrokBotAgentMarketplace": [
+   "int64 marketplace_id = 1;",
+   "string description = 3;",
+   "string display_name = 2;"
+  ],
+  "GrokBotAgentPlugin": [
+   "GrokBotConnectorType connector_type = 14;",
+   "bool has_configured_variables = 16;",
+   "bool is_bot_skills = 13;",
+   "bool is_deprecated = 9;",
+   "bool owned_by_marketplace = 6;",
+   "int64 plugin_id = 1;",
+   "optional string logo_url = 5;",
+   "optional string mcp_config_json = 10;",
+   "optional string variables_json = 15;",
+   "repeated GrokBotAgentPluginSkill skills = 11;",
+   "repeated string mcp_server_names = 12;",
+   "repeated string variable_names = 8;",
+   "string description = 4;",
+   "string display_name = 3;",
+   "string install_mode = 7;",
+   "string name = 2;"
+  ],
+  "GrokBotAgentPluginConfigUpdate": [
+   "int64 plugin_id = 1;",
+   "string mcp_config_json = 2;"
+  ],
+  "GrokBotAgentPluginEntry": [
+   "GrokBotAgentInlinePlugin inline = 2;",
+   "GrokBotAgentPluginConfigUpdate config_update = 3;",
+   "int64 plugin_id = 1;"
+  ],
+  "GrokBotAgentPluginSkill": [
+   "optional string content = 5;",
+   "optional string source_url = 4;",
+   "repeated string environments = 6;",
+   "string description = 2;",
+   "string name = 1;",
+   "string source_path = 3;"
+  ],
+  "GrokBotAgentSession": [
+   "GrokBotAgentSessionKind kind = 3;",
+   "int64 created_at_ms = 4;",
+   "int64 updated_at_ms = 5;",
+   "optional int64 last_activity_at_ms = 6;",
+   "string agent_id = 1;",
+   "string session_id = 2;"
+  ],
+  "GrokBotAgentSkill": [
+   "string body = 4;",
+   "string description = 3;",
+   "string id = 1;",
+   "string name = 2;",
+   "string source = 5;"
+  ],
+  "GrokBotBoxState": [
+   "GrokBotBoxDiskPressureLevel disk_pressure = 6;",
+   "SandBoxRunState run_state = 1;",
+   "bool recreate_in_flight = 2;",
+   "int64 updated_at_ms = 7;",
+   "optional bool host_update_available = 5;",
+   "optional bool image_update_available = 3;",
+   "optional string host_version = 4;"
+  ],
+  "GrokBotComputerAction": [
+   "double x = 3;",
+   "double y = 4;",
+   "int64 at_ms = 7;",
+   "string agent_id = 1;",
+   "string button = 5;",
+   "string type = 2;",
+   "uint32 count = 6;"
+  ],
+  "GrokBotEmailDraft": [
+   "repeated string cc = 3;",
+   "repeated string to = 2;",
+   "string body = 5;",
+   "string from = 1;",
+   "string subject = 4;"
+  ],
+  "GrokBotHarnessMigrationAgentStatus": [
+   "int64 updated_at_ms = 6;",
+   "string agent_row_id = 1;",
+   "string harness = 4;",
+   "string kind = 5;",
+   "string public_agent_id = 2;"
+  ],
+  "GrokBotHarnessMigrationPassAgentResult": [
+   "string agent_row_id = 1;",
+   "string deferral_reason = 3;",
+   "string outcome = 2;",
+   "uint32 closure_blobs = 7;",
+   "uint32 copied_blobs = 5;",
+   "uint32 duration_ms = 4;",
+   "uint32 prewarmed_blobs = 8;",
+   "uint64 copied_bytes = 6;"
+  ],
+  "GrokBotHarnessMigrationPassStatus": [
+   "bool budget_exhausted = 7;",
+   "int64 closed_at_ms = 5;",
+   "int64 started_at_ms = 4;",
+   "repeated GrokBotHarnessMigrationPassAgentResult agents = 8;",
+   "string run_id = 2;",
+   "string skipped_reason = 6;",
+   "string status = 3;",
+   "string workflow_id = 1;"
+  ],
+  "GrokBotHarnessMigrationRolloutStatus": [
+   "bool host_update_trigger_enabled = 4;",
+   "bool identity_reads_enabled = 2;",
+   "bool migration_gate_enabled = 1;",
+   "string ineligibility = 5;",
+   "string temporal_harness_mode = 3;"
+  ],
+  "GrokBotHarnessRefusal": [
+   "string failure_code = 1;",
+   "string message = 2;"
+  ],
+  "GrokBotMarketplaceCategory": [
+   "int64 id = 1;",
+   "string name = 2;"
+  ],
+  "GrokBotMarketplaceCreator": [
+   "int64 created_at_ms = 5;",
+   "int64 id = 1;",
+   "int64 updated_at_ms = 6;",
+   "string name = 2;",
+   "string profile_photo_url = 3;"
+  ],
+  "GrokBotMarketplaceDefaultAvatar": [
+   "string color = 2;",
+   "string shape = 1;"
+  ],
+  "GrokBotMarketplaceListing": [
+   "GrokBotMarketplaceDefaultAvatar default_avatar = 8;",
+   "GrokBotMarketplaceListingStatus status = 9;",
+   "int64 created_at_ms = 14;",
+   "int64 creator_id = 16;",
+   "int64 id = 1;",
+   "int64 pinned_template_version_id = 3;",
+   "int64 template_id = 2;",
+   "int64 updated_at_ms = 15;",
+   "repeated GrokBotMarketplaceCategory categories = 18;",
+   "string blob_object_key = 4;",
+   "string category = 11;",
+   "string description = 6;",
+   "string image_url = 7;",
+   "string name = 5;",
+   "string share_id = 17;",
+   "string slug = 10;"
+  ],
+  "GrokBotMemoryFolder": [
+   "string profile = 1;"
+  ],
+  "GrokBotMemoryShard": [
+   "GrokBotAgentHarnessKind harness = 2;",
+   "GrokBotMemoryFolder folder = 3;",
+   "string agent_id = 1;",
+   "uint32 version = 4;"
+  ],
+  "GrokBotOrphanedSlackApp": [
+   "int64 deleted_at_ms = 7;",
+   "string agent_id = 1;",
+   "string auth_id = 2;",
+   "string owner_email = 3;",
+   "string slack_app_id = 4;",
+   "string slack_team_id = 5;",
+   "string slack_workspace_name = 6;"
+  ],
+  "GrokBotPinnedAgents": [
+   "repeated string agent_ids = 1;"
+  ],
+  "GrokBotPluginScope": [
+   "string agent_id = 1;",
+   "string session_kind = 2;"
+  ],
+  "GrokBotRoomMemberTurnMessage": [
+   "GrokBotRoomMemberTurnMessage.SpeakerKind speaker_kind = 1;",
+   "bool is_self = 3;",
+   "optional GrokBotRoomMemberTurnMessage.ReplyTarget reply_to = 5;",
+   "string quote = 4;",
+   "string speaker_name = 2;",
+   "string text = 4;"
+  ],
+  "GrokBotRoomMemberTurnPeer": [
+   "string description = 3;",
+   "string id = 1;",
+   "string name = 2;"
+  ],
+  "GrokBotRoomMemberTurnRoom": [
+   "string description = 3;",
+   "string id = 1;",
+   "string name = 2;"
+  ],
+  "GrokBotRoomPerson": [
+   "bool is_viewer = 3;",
+   "optional string avatar_url = 2;",
+   "string display_name = 1;"
+  ],
+  "GrokBotRuntimeCapabilities": [
+   "bool agent_messaging_enabled = 4;",
+   "bool durable_identity_enabled = 1;",
+   "bool durable_identity_writes_enabled = 2;",
+   "bool server_rooms_enabled = 5;",
+   "bool temporal_creation_enabled = 3;"
+  ],
+  "GrokBotSecret": [
+   "int64 created_at_ms = 3;",
+   "int64 updated_at_ms = 4;",
+   "string description = 2;",
+   "string name = 1;"
+  ],
+  "GrokBotSessionBox": [
+   "GrokBotSessionBoxCredentialState credential_state = 16;",
+   "GrokBotSessionBoxPodState pod_state = 12;",
+   "bool agent_deleted = 11;",
+   "bool owner_missing = 17;",
+   "bool reap_claim_fresh = 9;",
+   "bool viewer_box = 20;",
+   "int32 pod_count = 14;",
+   "int64 provisioned_at_ms = 6;",
+   "optional GrokBotSessionBoxPod pod = 13;",
+   "optional int64 deleted_at_ms = 10;",
+   "optional int64 last_activity_at_ms = 7;",
+   "optional int64 reap_claimed_at_ms = 8;",
+   "repeated string failed_clusters = 15;",
+   "string agent_id = 1;",
+   "string auth_id = 3;",
+   "string box_key = 19;",
+   "string lookup_error = 18;",
+   "string session_id = 2;",
+   "string store_id = 5;",
+   "string tenant_id = 4;"
+  ],
+  "GrokBotSessionBoxPod": [
+   "int64 creation_timestamp_ms = 4;",
+   "optional int64 deletion_timestamp_ms = 5;",
+   "string cluster = 1;",
+   "string node_id = 6;",
+   "string phase = 3;",
+   "string pod_id = 2;"
+  ],
+  "GrokBotSidebarSection": [
+   "repeated string agent_ids = 3;",
+   "string id = 1;",
+   "string name = 2;"
+  ],
+  "GrokBotSidebarSections": [
+   "repeated GrokBotSidebarSection sections = 1;"
+  ],
+  "GrokBotSlackAppRemoval": [
+   "string slack_app_id = 1;",
+   "string slack_error = 5;",
+   "string slack_team_id = 2;",
+   "string slack_workspace_name = 3;",
+   "string status = 4;"
+  ],
+  "GrokBotSlackConnection": [
+   "bool connected = 2;",
+   "optional bool needs_manifest_update = 8;",
+   "optional bool pending_admin_approval = 7;",
+   "optional string install_url = 5;",
+   "optional string reinstall_url = 9;",
+   "optional string unavailable_reason = 6;",
+   "optional string workspace_name = 3;",
+   "string agent_id = 1;"
+  ],
+  "GrokBotSlackDraft": [
+   "optional string thread = 3;",
+   "optional string workspace = 1;",
+   "string body = 4;",
+   "string target = 2;"
+  ],
+  "GrokBotSlackWorkspace": [
+   "int64 manager_auth_updated_at_ms = 3;",
+   "optional string slack_team_name = 2;",
+   "string slack_team_id = 1;"
+  ],
+  "GrokBotStripeLinkPaymentMethod": [
+   "GrokBotStripeLinkPaymentMethodKind kind = 4;",
+   "bool is_default = 3;",
+   "optional string brand = 5;",
+   "optional string last4 = 6;",
+   "optional uint32 exp_month = 7;",
+   "optional uint32 exp_year = 8;",
+   "string id = 1;",
+   "string name = 2;"
+  ],
+  "GrokBotTeamAgent": [
+   "GrokBotAgentDefinitionIdentity identity = 1;",
+   "GrokBotTeamAgentRoutineCounts routines = 5;",
+   "GrokBotTeamAgentSessionCounts sessions = 4;",
+   "bool owner_multiplayer_gate = 6;",
+   "optional int64 last_activity_at_ms = 3;",
+   "string owner_email = 2;"
+  ],
+  "GrokBotTeamAgentParticipant": [
+   "bool box_provisioned = 7;",
+   "int64 created_at_ms = 8;",
+   "optional int32 user_id = 3;",
+   "optional int64 last_activity_at_ms = 9;",
+   "string box_key = 6;",
+   "string kind = 2;",
+   "string session_id = 1;",
+   "string standing = 5;",
+   "string user_email = 4;"
+  ],
+  "GrokBotTeamAgentRoutineCounts": [
+   "int32 teammate_created = 2;",
+   "int32 total = 1;"
+  ],
+  "GrokBotTeamAgentSessionCounts": [
+   "int32 boxes_provisioned = 5;",
+   "int32 slack_dms = 3;",
+   "int32 slack_threads = 4;",
+   "int32 teammate_dms = 2;",
+   "int32 total = 1;"
+  ],
+  "GrokBotTeamAgentSharedBox": [
+   "repeated string session_ids = 3;",
+   "string box_key = 1;",
+   "string kind = 2;"
+  ],
+  "GrokBotTeamAgentSharedRoutine": [
+   "bool creator_is_owner = 6;",
+   "bool enabled = 3;",
+   "int64 created_at_ms = 10;",
+   "optional int64 last_run_at_ms = 11;",
+   "string automation_id = 1;",
+   "string creator_auth_id = 4;",
+   "string creator_email = 5;",
+   "string name = 2;",
+   "string prompt = 9;",
+   "string session_id = 7;",
+   "string trigger_description = 8;"
+  ],
+  "GrokBotTeamAgentSharedState": [
+   "bool participants_truncated = 8;",
+   "optional GrokBotAgentDefinitionMemoryShard agent_memory = 2;",
+   "optional GrokBotAgentMarketplace marketplace = 3;",
+   "repeated GrokBotAgentDefinitionSkill recipe_skills = 6;",
+   "repeated GrokBotAgentPlugin plugins = 4;",
+   "repeated GrokBotTeamAgentParticipant participants = 1;",
+   "repeated GrokBotTeamAgentSharedBox boxes = 7;",
+   "repeated GrokBotTeamAgentSharedRoutine routines = 5;"
+  ],
+  "GrokBotTemplate": [
+   "GrokBotTemplateOwnerType owner_type = 14;",
+   "GrokBotTemplateVisibility visibility = 13;",
+   "bool published = 10;",
+   "int64 created_at_ms = 7;",
+   "int64 updated_at_ms = 8;",
+   "optional string blob_object_key = 9;",
+   "optional string image_url = 15;",
+   "optional string source_agent_id = 6;",
+   "optional uint32 active_version = 11;",
+   "string avatar_color = 4;",
+   "string avatar_shape = 3;",
+   "string description = 12;",
+   "string name = 2;",
+   "string share_id = 1;"
+  ],
+  "GrokBotTranscriptCursor": [
+   "string agent_id = 1;",
+   "string session_id = 4;",
+   "uint32 generation = 2;",
+   "uint64 after_updated_seq = 3;"
+  ],
+  "GrokBotTranscriptEntry": [
+   "bool body_omitted = 7;",
+   "optional bytes body = 3;",
+   "optional string blob_hash = 4;",
+   "optional string entry_id = 6;",
+   "string entry_kind = 2;",
+   "uint64 seq = 1;",
+   "uint64 updated_seq = 5;"
+  ],
+  "GrokBotTranscriptEntryDelete": [
+   "optional string entry_id = 3;",
+   "uint64 seq = 1;",
+   "uint64 updated_seq = 2;"
+  ],
+  "GrokBotTranscriptEntryRejection": [
+   "uint64 current_updated_seq = 2;",
+   "uint64 seq = 1;"
+  ],
+  "GrokBotTranscriptWatchAgentState": [
+   "bool snapshot = 2;",
+   "repeated GrokBotAgentClientState client = 3;",
+   "repeated GrokBotAgentLiveState live = 1;"
+  ],
+  "GrokBotTranscriptWatchAgentStateChanged": [
+   "int64 changed_at_ms = 3;",
+   "repeated string families = 2;",
+   "string agent_id = 1;"
+  ],
+  "GrokBotTranscriptWatchBoxState": [
+   "GrokBotBoxState state = 1;",
+   "bool snapshot = 2;"
+  ],
+  "GrokBotTranscriptWatchCleared": [
+   "string agent_id = 1;",
+   "string session_id = 3;",
+   "uint32 new_generation = 2;"
+  ],
+  "GrokBotTranscriptWatchComputerActions": [
+   "repeated GrokBotComputerAction actions = 1;"
+  ],
+  "GrokBotTranscriptWatchConnected": [
+   "int64 absolute_lifetime_ms = 3;",
+   "int64 server_time_ms = 2;",
+   "string stream_id = 1;"
+  ],
+  "GrokBotTranscriptWatchCursorTooOld": [
+   "string agent_id = 1;",
+   "string session_id = 3;",
+   "uint32 generation = 2;"
+  ],
+  "GrokBotTranscriptWatchFrame": [
+   "GrokBotTranscriptWatchAgentState agent_state = 6;",
+   "GrokBotTranscriptWatchAgentStateChanged agent_state_changed = 8;",
+   "GrokBotTranscriptWatchBoxState box_state = 11;",
+   "GrokBotTranscriptWatchCleared cleared = 3;",
+   "GrokBotTranscriptWatchComputerActions computer_actions = 7;",
+   "GrokBotTranscriptWatchConnected connected = 1;",
+   "GrokBotTranscriptWatchCursorTooOld cursor_too_old = 4;",
+   "GrokBotTranscriptWatchHeartbeat heartbeat = 5;",
+   "GrokBotTranscriptWatchRosterChanged roster_changed = 10;",
+   "GrokBotTranscriptWatchRows rows = 2;",
+   "GrokBotTranscriptWatchTurnFailed turn_failed = 9;"
+  ],
+  "GrokBotTranscriptWatchHeartbeat": [
+   "int64 server_time_ms = 1;"
+  ],
+  "GrokBotTranscriptWatchRosterChanged": [
+   "GrokBotRosterChangeKind kind = 1;",
+   "int64 changed_at_ms = 3;",
+   "optional GrokBotAgent agent = 4;",
+   "repeated GrokBotUserSettingsField changed_fields = 5;",
+   "string agent_id = 2;"
+  ],
+  "GrokBotTranscriptWatchRows": [
+   "bool replay = 5;",
+   "repeated GrokBotTranscriptEntry entries = 3;",
+   "repeated GrokBotTranscriptEntryDelete deletes = 4;",
+   "string agent_id = 1;",
+   "string session_id = 6;",
+   "uint32 generation = 2;"
+  ],
+  "GrokBotTranscriptWatchTurnFailed": [
+   "GrokBotTurnFailureCode code = 4;",
+   "int64 failed_at_ms = 6;",
+   "string agent_id = 1;",
+   "string session_id = 2;",
+   "string summary = 5;",
+   "string turn_id = 3;"
+  ],
+  "GrokBotUserAutoReviewInstructions": [
+   "bool is_enabled = 1;",
+   "repeated string allow_instructions = 2;",
+   "repeated string block_instructions = 3;"
+  ],
+  "GrokBotUserComputerCapabilities": [
+   "optional bool local_standing_grants = 3;",
+   "optional bool messages_op = 1;",
+   "optional int32 messages_op_generation = 2;"
+  ],
+  "GrokBotUserComputerClientMessage": [
+   "string message_json = 1;"
+  ],
+  "GrokBotUserComputerControlMessage": [
+   "optional string cwd_state = 2;",
+   "string message_json = 1;"
+  ],
+  "GrokBotUserComputerDownload": [
+   "bool authorized_by_approval = 4;",
+   "bool authorized_by_standing = 3;",
+   "optional string approval_id = 2;",
+   "string path = 1;"
+  ],
+  "GrokBotUserComputerExec": [
+   "bool authorized_by_approval = 4;",
+   "bool authorized_by_standing = 3;",
+   "optional string approval_id = 2;",
+   "string server_message_json = 1;"
+  ],
+  "GrokBotUserComputerFile": [
+   "bool last = 3;",
+   "bytes data = 1;",
+   "uint32 seq = 2;"
+  ],
+  "GrokBotUserComputerFileError": [
+   "string error = 1;"
+  ],
+  "GrokBotUserComputerHello": [
+   "GrokBotUserComputerCapabilities capabilities = 8;",
+   "bool server_authoritative = 7;",
+   "bool supervised = 5;",
+   "string label = 1;",
+   "string local_root = 2;",
+   "string standing = 4;",
+   "string terminals_folder = 3;",
+   "string variant = 6;"
+  ],
+  "GrokBotUserComputerMessagesConsentResult": [
+   "GrokBotUserComputerMessagesConsentVerdict verdict = 1;",
+   "optional string reason = 2;"
+  ],
+  "GrokBotUserComputerMessagesError": [
+   "string error = 1;"
+  ],
+  "GrokBotUserComputerMessagesOp": [
+   "optional string approval_id = 2;",
+   "optional string send_key = 3;",
+   "string op_json = 1;"
+  ],
+  "GrokBotUserComputerMessagesResult": [
+   "string result_json = 1;"
+  ],
+  "GrokBotUserComputerPresence": [
+   "GrokBotUserComputerHello hello = 2;",
+   "int64 last_seen_at_ms = 3;",
+   "string machine_id = 1;"
+  ],
+  "GrokBotUserComputerQueuedRequest": [
+   "GrokBotUserComputerRequestFrame frame = 2;",
+   "int64 enqueued_at_ms = 3;",
+   "string id = 1;"
+  ],
+  "GrokBotUserComputerRequestFrame": [
+   "GrokBotUserComputerCancel cancel = 6;",
+   "GrokBotUserComputerDownload download = 4;",
+   "GrokBotUserComputerExec exec = 2;",
+   "GrokBotUserComputerMessagesOp messages_op = 7;",
+   "GrokBotUserComputerRetireApproval retire_approval = 5;",
+   "GrokBotUserComputerUpload upload = 3;",
+   "string request_id = 1;"
+  ],
+  "GrokBotUserComputerResponseFrame": [
+   "GrokBotUserComputerClientMessage client = 2;",
+   "GrokBotUserComputerControlMessage control = 3;",
+   "GrokBotUserComputerFile file = 4;",
+   "GrokBotUserComputerFileError file_error = 5;",
+   "GrokBotUserComputerMessagesAccepted messages_accepted = 9;",
+   "GrokBotUserComputerMessagesConsentResult messages_consent_result = 8;",
+   "GrokBotUserComputerMessagesError messages_error = 7;",
+   "GrokBotUserComputerMessagesResult messages_result = 6;",
+   "string request_id = 1;"
+  ],
+  "GrokBotUserComputerRetireApproval": [
+   "string approval_id = 1;"
+  ],
+  "GrokBotUserComputerUpload": [
+   "bool authorized_by_approval = 5;",
+   "bool authorized_by_standing = 4;",
+   "bytes data = 3;",
+   "optional string approval_id = 2;",
+   "string path = 1;"
+  ],
+  "GrokBotUserFormVaultEntry": [
+   "int64 created_at_ms = 6;",
+   "int64 last_used_at_ms = 7;",
+   "optional string extra_key = 4;",
+   "optional string origin_host = 8;",
+   "string entry_id = 1;",
+   "string kind = 2;",
+   "string label = 3;",
+   "string value = 5;"
+  ],
+  "GrokBotUserFormVaultKey": [
+   "optional string origin_host = 2;",
+   "string extra_key = 1;"
+  ],
+  "GrokBotUserMcpServerSettings": [
+   "optional string custom_instructions = 2;",
+   "repeated string disabled_tools = 3;",
+   "string server_id = 1;"
+  ],
+  "GrokBotUserMcpSettings": [
+   "int64 updated_at_ms = 5;",
+   "optional GrokBotUserAutoReviewInstructions auto_review_instructions = 6;",
+   "optional string user_time_zone = 3;",
+   "optional string user_time_zone_override = 4;",
+   "repeated GrokBotUserMcpServerSettings servers = 1;"
+  ],
+  "GrokBotUserRuntimeSettings": [
+   "int64 updated_at_ms = 5;",
+   "optional GrokBotPinnedAgents pinned_agents = 6;",
+   "optional GrokBotSidebarSections sidebar_sections = 7;",
+   "optional bool has_seen_onboarding = 8;"
+  ],
+  "HookDescriptor": [
+   "optional string description = 2;",
+   "optional string source_path = 3;",
+   "optional string source_url = 4;",
+   "string name = 1;"
+  ],
+  "IngestConversationRequest": [
+   "int64 last_updated_at = 6;",
+   "optional string mode = 4;",
+   "optional string model = 5;",
+   "optional string transcript_json = 3;",
+   "string conversation_id = 1;",
+   "string transcript = 2;"
+  ],
+  "IngestConversationResponse": [
+   "bool success = 1;",
+   "optional string detailed_summary = 3;",
+   "optional string error_message = 4;",
+   "optional string summary = 2;"
+  ],
+  "InstallGrokBotSlackAppRequest": [
+   "optional string slack_team_id = 2;",
+   "string agent_id = 1;"
+  ],
+  "InstallGrokBotSlackAppResponse": [
+   "GrokBotSlackInstallOutcome outcome = 1;",
+   "optional bool app_removed = 9;",
+   "optional bool approval_request_filed = 8;",
+   "optional string oauth_authorize_url = 4;",
+   "optional string slack_error = 6;",
+   "optional string slack_team_id = 2;",
+   "optional string workspace_name = 3;",
+   "optional uint32 retry_after_seconds = 7;",
+   "repeated GrokBotSlackWorkspace workspaces = 5;"
+  ],
+  "InstallUserPluginRequest": [
+   ".google.protobuf.Struct variables = 5;",
+   "int64 plugin_id = 1;",
+   "optional string pinned_git_ref = 4;"
+  ],
+  "InstallUserPluginResponse": [
+   "UserPluginInstall install = 1;"
+  ],
+  "InterruptGrokBotAgentRunRequest": [
+   "optional string session_id = 3;",
+   "string agent_id = 1;",
+   "string reason = 2;"
+  ],
+  "InterruptGrokBotAgentRunResponse": [
+   "bool had_active_run = 1;"
+  ],
+  "IssueGrokBotUserComputerCredentialRequest": [
+   "string machine_id = 1;"
+  ],
+  "IssueGrokBotUserComputerCredentialResponse": [
+   "bool server_authoritative = 3;",
+   "int64 expires_at_ms = 2;",
+   "string credential = 1;"
+  ],
+  "JiraIntegrationSettings": [
+   "bool hidden = 1;"
+  ],
+  "KillTeamMemberSandBoxRequest": [
+   "int32 team_id = 1;",
+   "int32 user_id = 2;",
+   "string cluster = 4;",
+   "string pod_id = 3;"
+  ],
+  "KillTeamMemberSandBoxResponse": [
+   "bool killed = 1;",
+   "string reason = 2;",
+   "uint32 deleted_count = 3;"
+  ],
+  "Limited": [
+   "uint32 hours = 1;"
+  ],
+  "LinearIntegrationSettings": [
+   "bool hidden = 1;"
+  ],
+  "ListGrokBotAccountAutomationsRequest": [
+   "optional string time_zone = 1;",
+   "repeated string agent_ids = 2;"
+  ],
+  "ListGrokBotAccountAutomationsResponse": [
+   "repeated GrokBotAccountAutomationGroup agents = 1;"
+  ],
+  "ListGrokBotAgentAutomationsRequest": [
+   "optional string time_zone = 2;",
+   "string agent_id = 1;"
+  ],
+  "ListGrokBotAgentAutomationsResponse": [
+   "repeated GrokBotAgentAutomation automations = 1;"
+  ],
+  "ListGrokBotAgentSessionsRequest": [
+   "string agent_id = 1;"
+  ],
+  "ListGrokBotAgentSessionsResponse": [
+   "repeated GrokBotAgentSession sessions = 1;"
+  ],
+  "ListGrokBotAgentSkillsRequest": [
+   "string agent_id = 1;"
+  ],
+  "ListGrokBotAgentSkillsResponse": [
+   "repeated GrokBotAgentSkill skills = 1;"
+  ],
+  "ListGrokBotAgentTodosRequest": [
+   "string agent_id = 1;"
+  ],
+  "ListGrokBotAgentTodosResponse": [
+   "repeated .agent.v1.TodoItem todos = 1;"
+  ],
+  "ListGrokBotAgentsRequest": [
+   "optional bool include_team_agents = 2;",
+   "optional string role = 1;"
+  ],
+  "ListGrokBotAgentsResponse": [
+   "repeated GrokBotAgent agents = 1;",
+   "repeated GrokBotSlackConnection slack_connections = 2;"
+  ],
+  "ListGrokBotMarketplaceCategoriesInternalRequest": [
+   "int32 page_size = 1;",
+   "string page_token = 2;"
+  ],
+  "ListGrokBotMarketplaceCategoriesInternalResponse": [
+   "repeated GrokBotMarketplaceCategory categories = 1;",
+   "string next_page_token = 2;"
+  ],
+  "ListGrokBotMarketplaceCreatorsInternalRequest": [
+   "int32 page_size = 1;",
+   "string page_token = 2;"
+  ],
+  "ListGrokBotMarketplaceCreatorsInternalResponse": [
+   "repeated GrokBotMarketplaceCreator creators = 1;",
+   "string next_page_token = 2;"
+  ],
+  "ListGrokBotMarketplaceListingsInternalRequest": [
+   "int32 page_size = 4;",
+   "optional GrokBotMarketplaceListingStatus status = 1;",
+   "optional int64 template_id = 3;",
+   "optional string category = 2;",
+   "string page_token = 5;"
+  ],
+  "ListGrokBotMarketplaceListingsInternalResponse": [
+   "repeated GrokBotMarketplaceListing listings = 1;",
+   "string next_page_token = 2;"
+  ],
+  "ListGrokBotMemoryShardsResponse": [
+   "repeated GrokBotMemoryShard shards = 1;"
+  ],
+  "ListGrokBotSecretsRequest": [
+   "string id = 1;"
+  ],
+  "ListGrokBotSecretsResponse": [
+   "repeated GrokBotSecret secrets = 1;"
+  ],
+  "ListGrokBotStripeLinkPaymentMethodsResponse": [
+   "GrokBotStripeLinkPaymentMethodsOutcome outcome = 1;",
+   "repeated GrokBotStripeLinkPaymentMethod payment_methods = 2;",
+   "uint32 unavailable_count = 3;"
+  ],
+  "ListGrokBotTemplatesResponse": [
+   "optional string export_policy = 2;",
+   "repeated GrokBotTemplate templates = 1;"
+  ],
+  "ListGrokBotTranscriptEntriesRequest": [
+   "optional uint32 generation = 2;",
+   "optional uint64 before_seq = 3;",
+   "string agent_id = 1;",
+   "string session_id = 5;",
+   "uint32 limit = 4;"
+  ],
+  "ListGrokBotTranscriptEntriesResponse": [
+   "repeated GrokBotTranscriptEntry entries = 1;",
+   "uint32 generation = 2;"
+  ],
+  "ListGrokBotUserComputersResponse": [
+   "repeated GrokBotUserComputerPresence computers = 1;"
+  ],
+  "ListGrokBotUserFormVaultEntriesResponse": [
+   "repeated GrokBotUserFormVaultEntry entries = 1;"
+  ],
+  "ListGrokBotUserFormVaultKeysResponse": [
+   "repeated GrokBotUserFormVaultKey keys = 1;"
+  ],
+  "ListMarketplacePluginsRequest": [
+   "optional bool exclude_cloud_agent_plugins = 8;",
+   "optional bool skip_team_admin_filter = 7;",
+   "optional int32 page_size = 3;",
+   "optional int64 marketplace_id = 5;",
+   "optional int64 publisher_id = 6;",
+   "optional string page_token = 4;",
+   "optional string search = 1;",
+   "repeated string tags = 2;"
+  ],
+  "ListMarketplacePluginsResponse": [
+   "bool has_more = 3;",
+   "optional string next_page_token = 2;",
+   "repeated Plugin plugins = 1;"
+  ],
+  "ListMarketplacesResponse": [
+   "repeated Marketplace marketplaces = 1;"
+  ],
+  "ListPublicGrokBotMarketplaceListingsRequest": [
+   "int32 page_size = 2;",
+   "optional string category = 1;",
+   "string page_token = 3;"
+  ],
+  "ListPublicGrokBotMarketplaceListingsResponse": [
+   "repeated PublicGrokBotMarketplaceListing featured_listings = 1;",
+   "repeated PublicGrokBotMarketplaceListing listings = 2;",
+   "repeated string all_categories_order = 4;",
+   "string next_page_token = 3;"
+  ],
+  "ListSandBoxStoreObjectsRequest": [
+   "int32 max_entries = 3;",
+   "string cursor = 2;",
+   "string prefix = 1;"
+  ],
+  "ListSandBoxStoreObjectsResponse": [
+   "bool truncated = 3;",
+   "repeated SandBoxStoreObjectEntry entries = 1;",
+   "string next_cursor = 2;"
+  ],
+  "ListSandBoxesResponse": [
+   "repeated SandBoxDescriptor boxes = 1;"
+  ],
+  "ListSandMachinesResponse": [
+   "repeated SandMachine machines = 1;"
+  ],
+  "ListSandMcpToolsRequest": [
+   "optional GrokBotPluginScope grok_bot_plugin_scope = 3;",
+   "optional string mcp_config_json = 2;",
+   "repeated string server_identifiers = 1;"
+  ],
+  "ListSandMcpToolsResponse": [
+   "McpServedBy served_by = 6;",
+   "repeated .agent.v1.McpToolDefinition tools = 3;",
+   "repeated ListSandMcpToolsResponse.Server servers = 1;",
+   "string account_label = 4;",
+   "string row_server_identifier = 5;",
+   "string server_identifier = 1;",
+   "string status = 2;"
+  ],
+  "ListSandSetupManifestsResponse": [
+   "repeated SandAssignedSetupManifest manifests = 2;",
+   "uint32 schema_version = 1;"
+  ],
+  "ListTeamMemberSandBoxesRequest": [
+   "int32 team_id = 1;",
+   "int32 user_id = 2;"
+  ],
+  "ListTeamMemberSandBoxesResponse": [
+   "bool scan_incomplete = 5;",
+   "int32 user_id = 1;",
+   "repeated TeamMemberSandBoxPod boxes = 4;",
+   "string email = 2;",
+   "string name = 3;"
+  ],
+  "ListTeamSandSetupManifestsResponse": [
+   "bool can_manage = 2;",
+   "repeated SandTeamSetupManifest manifests = 3;",
+   "string team_id = 1;"
+  ],
+  "ListUserCanvasesRequest": [
+   "bool shared_only = 3;",
+   "int32 page_size = 1;",
+   "string page_token = 2;"
+  ],
+  "ListUserCanvasesResponse": [
+   "optional string next_page_token = 3;",
+   "optional string store_id = 1;",
+   "repeated CloudCanvasMetadata canvases = 2;"
+  ],
+  "LlmGatewayRoutedModelEntry": [
+   "bool enabled = 1;"
+  ],
+  "LlmGatewayRoutingProviderEntry": [
+   "bool enabled = 1;"
+  ],
+  "LlmGatewaySettings": [
+   "LlmGatewayAuthMode auth_mode = 6;",
+   "LlmGatewayCredentialSourceStrategy credential_source_strategy = 8;",
+   "LlmGatewayRouting routing = 4;",
+   "LlmGatewayTeamCredentialStatus team_credential_status = 7;",
+   "bool can_enable = 5;",
+   "bool enabled = 1;",
+   "string audience = 3;"
+  ],
+  "LlmGatewayTeamCredentialStatus": [
+   "bool configured = 1;"
+  ],
+  "LocalToolControls": [
+   "LocalToolPermissionCeiling permission_ceiling = 1;"
+  ],
+  "MCPControls": [
+   "bool enabled = 1;",
+   "repeated string allowed_tools = 2;"
+  ],
+  "ManagedSkill": [
+   "bool disable_model_invocation = 4;",
+   "optional .agent.v1.CustomModeDescriptor custom_mode = 8;",
+   "optional bool enabled = 7;",
+   "repeated string disabled_environments = 6;",
+   "repeated string environments = 5;",
+   "string content = 3;",
+   "string description = 2;",
+   "string id = 1;"
+  ],
+  "Marketplace": [
+   "bool allow_user_publish = 19;",
+   "bool auto_reindex = 16;",
+   "bool is_default = 18;",
+   "int64 created_at = 10;",
+   "int64 id = 1;",
+   "int64 updated_at = 11;",
+   "optional TeamMarketplaceConfig team_config = 14;",
+   "optional int32 team_id = 8;",
+   "optional int32 user_id = 7;",
+   "optional int64 last_indexed_at = 12;",
+   "optional string description = 4;",
+   "optional string display_name = 3;",
+   "optional string distribution_git_url = 17;",
+   "optional string git_ref = 6;",
+   "optional string last_indexed_commit_sha = 13;",
+   "optional string logo_url = 9;",
+   "repeated MarketplaceRequiredPluginInstall required_plugin_installs = 15;",
+   "string git_url = 5;",
+   "string name = 2;"
+  ],
+  "MarketplaceAccessGrant": [
+   "MarketplaceAccessPrincipalKind principal_kind = 1;",
+   "string principal_id = 2;"
+  ],
+  "MarketplaceRequiredPluginInstall": [
+   "int64 plugin_id = 1;",
+   "repeated int64 directory_group_ids = 2;"
+  ],
+  "McpAccountInfo": [
+   "bool user_has_access_token = 3;",
+   "string account_key = 1;",
+   "string server_identifier = 2;"
+  ],
+  "McpDescriptor": [
+   "optional string description = 2;",
+   "optional string source_path = 3;",
+   "optional string source_url = 4;",
+   "string name = 1;"
+  ],
+  "McpServerInfo": [
+   "McpServedBy served_by = 19;",
+   "bool disabled_by_team_admin_policy = 14;",
+   "bool enabled = 4;",
+   "bool has_static_credential_headers = 18;",
+   "bool is_required = 12;",
+   "bool is_team_server = 3;",
+   "bool is_unseen = 10;",
+   "bool managed_by_team_plugin_policy = 13;",
+   "int32 id = 1;",
+   "optional bool user_has_access_token = 11;",
+   "optional int32 owning_team_id = 16;",
+   "optional int64 plugin_id = 9;",
+   "optional string command = 6;",
+   "optional string server_identifier = 15;",
+   "optional string url = 8;",
+   "repeated GetAvailableMcpServersResponse.McpAccountInfo accounts = 17;",
+   "repeated string args = 7;",
+   "string name = 2;",
+   "string type = 5;"
+  ],
+  "McpServerMetadata": [
+   "int64 server_id = 2;",
+   "optional int64 plugin_id = 1;"
+  ],
+  "MintSandVoiceCallSecretRequest": [
+   "string model = 1;"
+  ],
+  "MintSandVoiceCallSecretResponse": [
+   "int64 expires_at_unix_seconds = 2;",
+   "string client_secret = 1;",
+   "string model = 3;",
+   "string websocket_url = 4;"
+  ],
+  "ModelAllowlist": [
+   "ModelAllowlist.DefaultBehavior new_model_default = 2;",
+   "ModelAllowlist.DefaultBehavior new_provider_default = 1;",
+   "optional ModelAllowlist.FirstPartyModelDefault new_first_party_model_default = 6;",
+   "optional ModelAllowlistByok byok = 4;",
+   "optional bool can_set_first_party_default_manually = 7;",
+   "optional int64 new_first_party_model_default_enabled_at = 8;",
+   "optional int64 new_model_default_enabled_at = 5;",
+   "repeated FirstPartyPendingModel first_party_pending_models = 9;"
+  ],
+  "ModelAllowlistByok": [
+   "optional ModelAllowlistByokEntry anthropic = 2;",
+   "optional ModelAllowlistByokEntry azure = 4;",
+   "optional ModelAllowlistByokEntry bedrock = 5;",
+   "optional ModelAllowlistByokEntry google = 3;",
+   "optional ModelAllowlistByokEntry openai = 1;"
+  ],
+  "ModelAllowlistByokEntry": [
+   "bool enabled = 1;",
+   "repeated string models = 2;"
+  ],
+  "ModelAllowlistModelEntry": [
+   "bool enabled = 1;",
+   "repeated TeamAdminModelRef.ModelParameterValue default_parameter_values = 4;"
+  ],
+  "ModelAllowlistParameterGrant": [
+   "repeated string granted_values = 1;"
+  ],
+  "ModelAllowlistParameterRestriction": [
+   "repeated string allowed_values = 1;"
+  ],
+  "ModelAllowlistProviderEntry": [
+   "bool enabled = 1;"
+  ],
+  "ModelParameterDefinition": [
+   "ModelParameterDefinition.ModelParameterType parameter_type = 4;",
+   "optional ModelParameterDefinition.BooleanParameterDefinition boolean_parameter = 1;",
+   "optional ModelParameterDefinition.EnumParameterDefinition enum_parameter = 2;",
+   "optional bool blocked_by_admin_allowlist = 4;",
+   "optional bool blocked_by_admin_allowlist = 6;",
+   "optional bool default_blocked_in_admin_allowlist = 4;",
+   "optional bool hide_from_user_picker_when_admin_blocked = 5;",
+   "optional bool increases_model_cost = 3;",
+   "optional bool is_cycleable_by_hotkey = 5;",
+   "optional string display_name = 2;",
+   "optional string markdown_tooltip = 3;",
+   "optional string markdown_tooltip = 5;",
+   "repeated AvailableModelsResponse.ModelPickerBadge model_picker_badges = 6;",
+   "repeated ModelParameterDefinition.BooleanParameterDefinition.BooleanParameterValue values = 1;",
+   "repeated ModelParameterDefinition.EnumParameterDefinition.EnumParameterValue values = 1;",
+   "string id = 1;",
+   "string name = 2;",
+   "string value = 1;"
+  ],
+  "ModelParameterType": [
+   "optional ModelParameterDefinition.BooleanParameterDefinition boolean_parameter = 1;",
+   "optional ModelParameterDefinition.EnumParameterDefinition enum_parameter = 2;"
+  ],
+  "ModelParameterValue": [
+   "string id = 1;",
+   "string value = 2;"
+  ],
+  "ModelPickerBadge": [
+   "AvailableModelsResponse.ModelPickerBadge.Variant variant = 2;",
+   "bool dismiss_on_selection = 3;",
+   "string label = 1;"
+  ],
+  "ModelPickerDisplayConfiguration": [
+   "AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig named_models_view_config = 2;",
+   "AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig routed_model_view_config = 1;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewButton named_view_to_routed_model_view_button = 4;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewNoButton named_view_to_routed_model_view_no_button = 3;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewToggle named_view_to_routed_model_view_toggle = 2;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig.RoutedModelViewToNamedViewButton routed_model_view_to_named_view_button = 3;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig.RoutedModelViewToNamedViewToggle routed_model_view_to_named_view_toggle = 2;",
+   "optional bool hide_add_models = 4;",
+   "optional bool hide_routed_model_view = 5;",
+   "optional bool hide_search_bar = 3;",
+   "optional bool hide_search_bar = 4;",
+   "optional bool set_to_last_named_model = 3;",
+   "optional string model_selection_restriction_message = 5;",
+   "optional string subtitle = 2;",
+   "optional string title = 1;",
+   "string markdown = 1;",
+   "string title_markdown = 1;"
+  ],
+  "ModelUsageAggregation": [
+   "double total_cents = 6;",
+   "int64 cache_read_tokens = 5;",
+   "int64 cache_write_tokens = 4;",
+   "int64 input_tokens = 2;",
+   "int64 output_tokens = 3;",
+   "optional double request_cost = 7;",
+   "optional int32 tier = 8;",
+   "string model_intent = 1;"
+  ],
+  "ModelVariantConfig": [
+   "bool is_max_mode = 3;",
+   "optional AvailableModelsResponse.ConfirmationDialogue confirmation_dialogue = 10;",
+   "optional AvailableModelsResponse.TooltipData tooltip_data = 6;",
+   "optional bool is_default_max_config = 4;",
+   "optional bool is_default_non_max_config = 5;",
+   "optional string display_name_outside_picker = 8;",
+   "optional string legacy_slug = 11;",
+   "optional string tagline = 7;",
+   "optional string variant_string_representation = 9;",
+   "repeated .agent.v1.RequestedModel.ModelParameterValue parameter_values = 1;",
+   "string display_name = 2;"
+  ],
+  "ModelVendor": [
+   "AvailableModelsResponse.ModelVendorId id = 1;",
+   "string display_name = 2;"
+  ],
+  "NamedModelsViewConfig": [
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewButton named_view_to_routed_model_view_button = 4;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewNoButton named_view_to_routed_model_view_no_button = 3;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.NamedModelsViewConfig.NamedViewToRoutedModelViewToggle named_view_to_routed_model_view_toggle = 2;",
+   "string markdown = 1;"
+  ],
+  "NamedViewToRoutedModelViewButton": [
+   "string markdown = 1;"
+  ],
+  "NamedViewToRoutedModelViewToggle": [
+   "string markdown = 1;"
+  ],
+  "NotifySandAgentTurnFinishedRequest": [
+   "bool awaiting_user_response = 5;",
+   "repeated string member_agent_ids = 7;",
+   "string agent_id = 1;",
+   "string agent_name = 2;",
+   "string last_message_id = 4;",
+   "string message_content_json = 9;",
+   "string message_preview = 3;",
+   "string sender_agent_id = 8;"
+  ],
+  "OnePasswordConnection": [
+   "CredentialExpirationMode expiration_mode = 17;",
+   "CredentialLifecycleState lifecycle_state = 16;",
+   "bool always_allow = 19;",
+   "bool provider_expiry_requested = 18;",
+   "int32 credential_generation = 11;",
+   "int32 item_count = 7;",
+   "int64 expires_at_ms = 13;",
+   "int64 issued_at_ms = 12;",
+   "int64 last_successful_sync_at_ms = 9;",
+   "int64 reminder_at_ms = 15;",
+   "int64 renew_by_at_ms = 14;",
+   "string account_email = 3;",
+   "string account_url = 4;",
+   "string account_uuid = 2;",
+   "string catalog_revision = 8;",
+   "string connection_id = 1;",
+   "string last_sync_error_code = 10;",
+   "string vault_id = 5;",
+   "string vault_name = 6;"
+  ],
+  "OnePasswordCredentialDecisionResponse": [
+   "bool ok = 1;",
+   "string detail = 2;"
+  ],
+  "OnePasswordCredentialItem": [
+   "repeated CredentialTargetRule target_rules = 5;",
+   "repeated string sites = 4;",
+   "string catalog_revision = 8;",
+   "string category = 3;",
+   "string connection_id = 7;",
+   "string credential_id = 1;",
+   "string title = 2;",
+   "string vault_name = 6;"
+  ],
+  "OnePasswordState": [
+   "repeated OnePasswordConnection connections = 1;",
+   "repeated OnePasswordCredentialItem items = 2;"
+  ],
+  "OpenGrokBotUserComputerRequestRequest": [
+   "GrokBotUserComputerRequestFrame frame = 2;",
+   "string idempotency_key = 3;",
+   "string machine_id = 1;"
+  ],
+  "ParameterValue": [
+   "string id = 1;",
+   "string value = 2;"
+  ],
+  "PlanUsage": [
+   "int32 bonus_spend = 3;",
+   "int32 included_spend = 2;",
+   "int32 limit = 5;",
+   "int32 remaining = 4;",
+   "int32 total_spend = 1;",
+   "optional bool remaining_bonus = 6;",
+   "optional double api_percent_used = 13;",
+   "optional double auto_percent_used = 12;",
+   "optional double total_percent_used = 14;",
+   "optional int32 api_limit = 11;",
+   "optional int32 api_spend = 9;",
+   "optional int32 auto_limit = 10;",
+   "optional int32 auto_spend = 8;",
+   "optional string bonus_tooltip = 7;"
+  ],
+  "Plugin": [
+   ".google.protobuf.Struct team_marketplace_configured_variables = 40;",
+   ".google.protobuf.Struct variables = 38;",
+   "PluginLifecycleState lifecycle_state = 41;",
+   "PluginStatus status = 6;",
+   "bool is_deprecated = 18;",
+   "bool is_published = 12;",
+   "bool published_by_user = 43;",
+   "int64 created_at = 13;",
+   "int64 id = 1;",
+   "int64 updated_at = 14;",
+   "optional Marketplace marketplace = 23;",
+   "optional PluginMinClientVersions min_client_versions = 42;",
+   "optional Publisher publisher = 17;",
+   "optional TeamMarketplacePluginInstallMode team_marketplace_install_mode = 39;",
+   "optional int64 deprecated_at = 20;",
+   "optional int64 marketplace_id = 22;",
+   "optional int64 publisher_id = 16;",
+   "optional int64 replaced_by_plugin_id = 21;",
+   "optional string deprecation_message = 19;",
+   "optional string git_path = 26;",
+   "optional string git_ref = 25;",
+   "optional string logo_url = 10;",
+   "optional string primary_color = 11;",
+   "optional string release_asset = 35;",
+   "optional string release_repo = 34;",
+   "optional string release_tag = 36;",
+   "optional string repository_url = 8;",
+   "repeated CommandDescriptor commands = 33;",
+   "repeated HookDescriptor hooks = 30;",
+   "repeated McpDescriptor mcp_servers = 32;",
+   "repeated RuleDescriptor rules = 31;",
+   "repeated SkillDescriptor skills = 28;",
+   "repeated SubagentDescriptor subagents = 29;",
+   "repeated string curated_category_keys = 37;",
+   "repeated string tags = 9;",
+   "string description = 4;",
+   "string display_name = 3;",
+   "string full_ref = 27;",
+   "string git_url = 24;",
+   "string name = 2;"
+  ],
+  "PluginMinClientVersions": [
+   "optional string cursor = 1;",
+   "optional string sand = 2;"
+  ],
+  "PollGrokBotUserComputerRequestsRequest": [
+   "repeated string ack_ids = 3;",
+   "string credential = 2;",
+   "string machine_id = 1;",
+   "uint32 limit = 4;"
+  ],
+  "PollGrokBotUserComputerRequestsResponse": [
+   "repeated GrokBotUserComputerQueuedRequest requests = 1;"
+  ],
+  "PresignGrokBotMarketplaceCreatorProfileUploadInternalRequest": [
+   "int64 byte_size = 2;",
+   "string content_type = 1;"
+  ],
+  "PresignGrokBotMarketplaceImageUploadInternalRequest": [
+   "GrokBotMarketplaceImageKind image_kind = 2;",
+   "int64 byte_size = 4;",
+   "int64 listing_id = 1;",
+   "string content_type = 3;"
+  ],
+  "PresignGrokBotMarketplaceImageUploadInternalResponse": [
+   "string public_url = 2;",
+   "string put_url = 1;"
+  ],
+  "PresignSandBoxStoreReadsRequest": [
+   "repeated string rel_paths = 1;"
+  ],
+  "PresignSandBoxStoreReadsResponse": [
+   "repeated SandBoxStoreReadInstruction instructions = 1;"
+  ],
+  "PresignSandBoxStoreWritesRequest": [
+   "repeated SandBoxStoreWriteFile files = 1;"
+  ],
+  "PresignSandBoxStoreWritesResponse": [
+   "repeated SandBoxStoreWriteInstruction instructions = 1;"
+  ],
+  "PreviewGrokBotMarketplaceSourceInternalRequest": [
+   "string source_ref = 1;"
+  ],
+  "PreviewGrokBotMarketplaceSourceInternalResponse": [
+   "bool eligible = 9;",
+   "bool published = 7;",
+   "int64 template_id = 1;",
+   "string avatar_color = 6;",
+   "string avatar_shape = 5;",
+   "string description = 4;",
+   "string ineligibility_reason = 10;",
+   "string name = 3;",
+   "string share_id = 2;",
+   "uint32 active_version = 8;"
+  ],
+  "PrivateInferenceSettings": [
+   "bool can_enable = 4;",
+   "bool enabled = 1;"
+  ],
+  "PromptDeeplinkControls": [
+   "bool enabled = 1;"
+  ],
+  "PublicGrokBotMarketplaceCreator": [
+   "string name = 1;",
+   "string profile_photo_url = 2;"
+  ],
+  "PublicGrokBotMarketplaceListing": [
+   "GrokBotMarketplaceDefaultAvatar default_avatar = 5;",
+   "PublicGrokBotMarketplaceCreator creator = 10;",
+   "int64 created_at_ms = 7;",
+   "int64 updated_at_ms = 8;",
+   "repeated string categories = 11;",
+   "string category = 6;",
+   "string description = 3;",
+   "string image_url = 4;",
+   "string name = 2;",
+   "string share_id = 9;",
+   "string slug = 1;"
+  ],
+  "PublicProfileSettings": [
+   "bool public_visibility_allowed = 1;",
+   "string policy = 2;"
+  ],
+  "PublishGrokBotUserSkillsSnapshotRequest": [
+   "string fingerprint = 1;"
+  ],
+  "Publisher": [
+   "bool is_user_owned = 15;",
+   "bool is_verified = 7;",
+   "int64 created_at = 13;",
+   "int64 id = 1;",
+   "int64 updated_at = 14;",
+   "optional int32 owner_team_id = 6;",
+   "optional int32 owner_user_id = 5;",
+   "optional int64 verified_at = 8;",
+   "optional string description = 4;",
+   "optional string logo_url = 10;",
+   "optional string support_url = 12;",
+   "optional string verified_domain = 9;",
+   "optional string website_url = 11;",
+   "string display_name = 3;",
+   "string name = 2;"
+  ],
+  "PullRequestPreferences": [
+   "PrReviewOpenDestinationMode pr_review_open_destination = 1;"
+  ],
+  "PutGrokBotMemoryShardRequest": [
+   "GrokBotMemoryFolder folder = 2;",
+   "string agent_id = 1;"
+  ],
+  "PutGrokBotMemoryShardResponse": [
+   "uint32 version = 1;"
+  ],
+  "PutGrokBotSecretRequest": [
+   "string description = 3;",
+   "string id = 1;",
+   "string name = 2;",
+   "string value = 4;"
+  ],
+  "PutGrokBotSecretResponse": [
+   "GrokBotSecret secret = 1;"
+  ],
+  "RaiseGrokBotVirtualCardRequest": [
+   "int64 amount_cents = 2;",
+   "string agent_id = 1;",
+   "string context = 6;",
+   "string currency = 3;",
+   "string merchant_name = 4;",
+   "string merchant_url = 5;"
+  ],
+  "RaiseGrokBotVirtualCardResponse": [
+   "GrokBotVirtualCardRaiseOutcome outcome = 1;",
+   "optional string merchant_name = 3;",
+   "optional string superseded_request_id = 4;",
+   "string request_id = 2;"
+  ],
+  "ReactToGrokBotMessageRequest": [
+   "string agent_id = 1;",
+   "string emoji = 3;",
+   "string entry_id = 2;",
+   "string session_id = 4;"
+  ],
+  "ReactToGrokBotMessageResponse": [
+   "optional GrokBotHarnessRefusal refusal = 1;"
+  ],
+  "ReadGrokBotAgentAttachmentChunkRequest": [
+   "int64 offset = 2;",
+   "optional string session_id = 4;",
+   "string path = 1;",
+   "uint32 length = 3;"
+  ],
+  "ReadGrokBotAgentAttachmentChunkResponse": [
+   "bytes data = 1;",
+   "int64 total_size = 2;"
+  ],
+  "RecreateSandBoxRequest": [
+   "bool acknowledge_terminal_upgrade_schedule = 3;",
+   "bool force = 2;",
+   "bool preserve_data = 1;"
+  ],
+  "RecreateSandBoxResponse": [
+   "bool started = 1;",
+   "string operation_id = 3;",
+   "string reason = 2;"
+  ],
+  "RecreateTeamMemberSandBoxRequest": [
+   "bool force = 3;",
+   "int32 team_id = 1;",
+   "int32 user_id = 2;"
+  ],
+  "RegisterSandMachineRequest": [
+   "optional bool messages_enabled = 3;",
+   "optional string local_tool_permission = 2;",
+   "string label = 1;"
+  ],
+  "ReinstallGrokBotSlackAppRequest": [
+   "string agent_id = 1;"
+  ],
+  "ReinstallGrokBotSlackAppResponse": [
+   "GrokBotSlackReinstallOutcome outcome = 1;",
+   "optional bool approval_request_filed = 7;",
+   "optional string oauth_authorize_url = 6;",
+   "optional string slack_error = 4;",
+   "optional string slack_team_id = 2;",
+   "optional string workspace_name = 3;",
+   "optional uint32 retry_after_seconds = 5;"
+  ],
+  "RemoteControlV2Policy": [
+   "optional bool automatic_registration_enabled = 2;",
+   "optional bool automatic_registration_released = 4;",
+   "optional bool available = 3;",
+   "optional bool enabled = 1;",
+   "optional string automatic_registration_denying_org_name = 6;",
+   "optional string remote_control_denying_org_name = 5;"
+  ],
+  "RemoveGrokBotAgentSkillRequest": [
+   "string agent_id = 1;",
+   "string name = 2;"
+  ],
+  "RemoveGrokBotAgentSkillResponse": [
+   "GrokBotAgentMarketplace marketplace = 1;",
+   "repeated GrokBotAgentPlugin plugins = 2;"
+  ],
+  "RenameMcpOAuthAccountRequest": [
+   "int32 server_id = 1;",
+   "string account_key = 2;",
+   "string new_account_key = 3;"
+  ],
+  "ReplyTarget": [
+   "GrokBotRoomMemberTurnMessage.SpeakerKind speaker_kind = 1;",
+   "bool is_self = 3;",
+   "string quote = 4;",
+   "string speaker_name = 2;"
+  ],
+  "ReportClientNumericMetricsRequest": [
+   "repeated ClientNumericMetric metrics = 1;"
+  ],
+  "ReportGrokBotClientPresenceRequest": [
+   "bool viewing = 2;",
+   "string agent_id = 1;",
+   "string surface = 3;"
+  ],
+  "ReportGrokBotClientPresenceResponse": [
+   "int64 presence_ttl_ms = 1;"
+  ],
+  "ReportSandBoxHostStateRequest": [
+   "optional GrokBotBoxDiskPressureLevel disk_pressure = 1;",
+   "optional bool host_update_available = 3;",
+   "optional string host_version = 2;"
+  ],
+  "ReportSandProcessMetricsRequest": [
+   "int32 num_subsamples = 3;",
+   "int64 sample_end = 2;",
+   "int64 sample_seqno = 4;",
+   "int64 sample_start = 1;",
+   "repeated SandProcessMetricsRowRequest rows = 6;",
+   "string arch = 9;",
+   "string client_id = 11;",
+   "string client_version = 10;",
+   "string os = 7;",
+   "string os_version = 8;",
+   "string session_id = 5;"
+  ],
+  "RequestGrokBotRoomMemberTurnRequest": [
+   "GrokBotRoomMemberTurnRoom room = 2;",
+   "bool is_winding_down = 6;",
+   "int64 deadline_ms = 7;",
+   "optional string parent_request_id = 8;",
+   "optional string root_parent_request_id = 9;",
+   "repeated GrokBotRoomMemberTurnMessage new_messages = 5;",
+   "repeated GrokBotRoomMemberTurnPeer peers = 4;",
+   "string member_agent_id = 3;",
+   "string nonce = 1;"
+  ],
+  "RequestGrokBotRoomMemberTurnResponse": [
+   "GrokBotRoomMemberTurnDispatch dispatch = 1;",
+   "optional string workflow_id = 3;",
+   "string member_agent_id = 2;"
+  ],
+  "RescheduleSandBoxUpgradeRequest": [
+   "bool recurring = 3;",
+   "string local_time = 2;",
+   "string timezone = 1;"
+  ],
+  "RescheduleSandBoxUpgradeResponse": [
+   "SandBoxUpgradeSchedule schedule = 1;"
+  ],
+  "ResolveGrokBotAutoReviewApprovalRequest": [
+   "GrokBotAutoReviewApprovalResolution resolution = 3;",
+   "optional string approved_command = 5;",
+   "optional string session_id = 6;",
+   "string agent_id = 1;",
+   "string approval_platform = 4;",
+   "string request_id = 2;"
+  ],
+  "ResolveGrokBotAutoReviewApprovalResponse": [
+   "bool dispatched = 1;",
+   "optional string workflow_id = 2;"
+  ],
+  "ResolveGrokBotCredentialRequestRequest": [
+   "GrokBotCredentialRequestResolution resolution = 3;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 4;"
+  ],
+  "ResolveGrokBotCredentialRequestResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "ResolveGrokBotLocalToolPermissionRequest": [
+   "GrokBotLocalToolPermissionCardResolution resolution = 4;",
+   "optional string session_id = 5;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string request_id = 3;"
+  ],
+  "ResolveGrokBotLocalToolPermissionResponse": [
+   "bool dispatched = 1;",
+   "optional GrokBotHarnessRefusal refusal = 3;",
+   "optional string workflow_id = 2;"
+  ],
+  "ResolveGrokBotVirtualCardApprovalRequest": [
+   "GrokBotVirtualCardResolution resolution = 4;",
+   "optional string payment_method_id = 5;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string request_id = 3;"
+  ],
+  "ResolveGrokBotVirtualCardApprovalResponse": [
+   "GrokBotVirtualCardOutcome outcome = 1;",
+   "optional GrokBotHarnessRefusal refusal = 5;",
+   "optional string approval_url = 3;",
+   "optional string message = 4;",
+   "optional string spend_request_id = 2;"
+  ],
+  "RespondGrokBotWidgetRequest": [
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 4;",
+   "string value = 3;"
+  ],
+  "RespondGrokBotWidgetResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "Result": [
+   "McpServedBy served_by = 5;",
+   "bool has_valid_token = 2;",
+   "optional string server_identifier = 4;",
+   "string account_key = 3;",
+   "string server_url = 1;"
+  ],
+  "RoutedModelViewConfig": [
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig.RoutedModelViewToNamedViewButton routed_model_view_to_named_view_button = 3;",
+   "optional AvailableModelsResponse.ModelPickerDisplayConfiguration.RoutedModelViewConfig.RoutedModelViewToNamedViewToggle routed_model_view_to_named_view_toggle = 2;",
+   "optional bool hide_routed_model_view = 5;",
+   "optional bool hide_search_bar = 4;",
+   "optional bool set_to_last_named_model = 3;",
+   "optional string subtitle = 2;",
+   "optional string title = 1;",
+   "string markdown = 1;",
+   "string title_markdown = 1;"
+  ],
+  "RoutedModelViewToNamedViewButton": [
+   "string markdown = 1;"
+  ],
+  "RoutedModelViewToNamedViewToggle": [
+   "optional bool set_to_last_named_model = 3;",
+   "optional string subtitle = 2;",
+   "string title_markdown = 1;"
+  ],
+  "RuleDescriptor": [
+   "optional string description = 2;",
+   "optional string source_path = 3;",
+   "optional string source_url = 4;",
+   "string name = 1;"
+  ],
+  "RunGenerateImageError": [
+   "bool model_restricted = 2;",
+   "string error = 1;"
+  ],
+  "RunGenerateImageRequest": [
+   "bool max_mode = 4;",
+   "optional string aspect_ratio = 5;",
+   "repeated GenerateImageReferenceImage reference_images = 2;",
+   "string description = 1;",
+   "string model_id = 3;"
+  ],
+  "RunGenerateImageResponse": [
+   "RunGenerateImageError error = 2;",
+   "RunGenerateImageSuccess success = 1;"
+  ],
+  "RunGenerateImageSuccess": [
+   "string image_data = 1;",
+   "string mime_type = 2;"
+  ],
+  "SandActionAuditSettings": [
+   "optional bool enabled = 1;"
+  ],
+  "SandAssignedSetupManifest": [
+   "SandSetupManifestScopeKind scope_kind = 1;",
+   "repeated SandSetupManifestEntry entries = 5;",
+   "string manifest_id = 3;",
+   "string revision = 4;",
+   "string scope_id = 2;"
+  ],
+  "SandAutoReviewControls": [
+   "optional bool enforce_enabled = 1;",
+   "optional bool update_instructions = 4;",
+   "repeated string allow_instructions = 2;",
+   "repeated string block_instructions = 3;"
+  ],
+  "SandBoxDescriptor": [
+   "bool running = 2;"
+  ],
+  "SandBoxMigrationEvent": [
+   "SandBoxMigrationPhase phase = 1;",
+   "int64 at_ms = 3;",
+   "string detail = 2;",
+   "string offset_key = 4;",
+   "string operation_id = 5;"
+  ],
+  "SandBoxStoreManifestVersion": [
+   "bool is_latest = 4;",
+   "int64 last_modified_ms = 2;",
+   "int64 size_bytes = 3;",
+   "optional bool fully_hydrated = 8;",
+   "optional int64 entry_count = 6;",
+   "optional int64 total_bytes = 7;",
+   "string etag = 5;",
+   "string parse_error = 9;",
+   "string version_id = 1;"
+  ],
+  "SandBoxStoreMultipartAbortResult": [
+   "SandBoxStoreMultipartAbortSuccess success = 3;",
+   "SandBoxStoreMultipartOperationFailure failure = 4;",
+   "string rel_path = 2;",
+   "uint32 input_index = 1;"
+  ],
+  "SandBoxStoreMultipartAbortSuccess": [
+   "bool already_finished = 1;"
+  ],
+  "SandBoxStoreMultipartOperationFailure": [
+   "SandBoxStoreMultipartOperationFailureCode code = 1;"
+  ],
+  "SandBoxStoreMultipartPart": [
+   "int64 size_bytes = 2;",
+   "string sha256 = 3;",
+   "uint32 part_number = 1;"
+  ],
+  "SandBoxStoreMultipartUploadContext": [
+   "bool expect_absent = 8;",
+   "int64 size_bytes = 3;",
+   "repeated string part_sha256s = 6;",
+   "string if_match_etag = 7;",
+   "string rel_path = 2;",
+   "string session_id = 9;",
+   "string sha256 = 4;",
+   "string upload_id = 1;",
+   "uint32 expected_part_count = 5;"
+  ],
+  "SandBoxStoreMultipartUploadPartInstruction": [
+   "int64 offset_bytes = 4;",
+   "int64 size_bytes = 5;",
+   "string url = 2;",
+   "uint32 part_number = 1;"
+  ],
+  "SandBoxStoreMultipartUploadedPart": [
+   "string etag = 2;",
+   "uint32 part_number = 1;"
+  ],
+  "SandBoxStoreMultipartWriteAbort": [
+   "SandBoxStoreMultipartUploadContext context = 1;"
+  ],
+  "SandBoxStoreMultipartWriteCompletion": [
+   "SandBoxStoreMultipartUploadContext context = 1;",
+   "repeated SandBoxStoreMultipartUploadedPart parts = 2;"
+  ],
+  "SandBoxStoreMultipartWriteInstruction": [
+   "SandBoxStoreMultipartUploadContext context = 1;",
+   "int64 part_urls_expires_at_ms = 3;",
+   "repeated SandBoxStoreMultipartUploadPartInstruction parts = 2;"
+  ],
+  "SandBoxStoreMultipartWriteResult": [
+   "SandBoxStoreMultipartOperationFailure failure = 4;",
+   "SandBoxStoreMultipartWriteSuccess success = 3;",
+   "string rel_path = 2;",
+   "uint32 input_index = 1;"
+  ],
+  "SandBoxStoreMultipartWriteSuccess": [
+   "string etag = 1;"
+  ],
+  "SandBoxStoreObjectEntry": [
+   "int64 last_modified_ms = 4;",
+   "int64 size_bytes = 3;",
+   "string etag = 2;",
+   "string rel_path = 1;"
+  ],
+  "SandBoxStoreReadInstruction": [
+   "int64 expires_at_ms = 3;",
+   "string rel_path = 1;",
+   "string url = 2;"
+  ],
+  "SandBoxStoreWriteFile": [
+   "bool content_addressed = 4;",
+   "bool expect_absent = 6;",
+   "int64 size_bytes = 3;",
+   "repeated SandBoxStoreMultipartPart multipart_parts = 7;",
+   "string if_match_etag = 5;",
+   "string rel_path = 1;",
+   "string sha256 = 2;"
+  ],
+  "SandBoxStoreWriteInstruction": [
+   "int64 expires_at_ms = 4;",
+   "optional SandBoxStoreMultipartWriteInstruction multipart = 5;",
+   "string rel_path = 1;",
+   "string url = 2;"
+  ],
+  "SandBoxUpgradeSchedule": [
+   "SandBoxUpgradeScheduleState state = 6;",
+   "bool recurring = 3;",
+   "optional int64 next_fire_at_ms = 5;",
+   "optional string failure_reason = 8;",
+   "optional string last_completed_image_tag = 7;",
+   "optional string target_image_tag = 4;",
+   "string local_time = 2;",
+   "string timezone = 1;"
+  ],
+  "SandLocalEgressControls": [
+   "optional bool allowed = 1;"
+  ],
+  "SandMachine": [
+   "bool messages_enabled = 4;",
+   "optional string local_tool_permission = 3;",
+   "string label = 2;",
+   "string machine_id = 1;"
+  ],
+  "SandNetworkControls": [
+   "SandEgressMode egress_mode = 1;",
+   "bool locked = 3;",
+   "repeated string allowlist = 2;"
+  ],
+  "SandOnDemandSettings": [
+   "bool eligible = 2;",
+   "bool enabled = 3;",
+   "bool visible = 1;",
+   "string dashboard_url = 4;"
+  ],
+  "SandOnboardingState": [
+   "bool completed = 1;",
+   "bool has_ever_completed = 5;",
+   "bool seen = 2;",
+   "repeated string checked_setup_checklist_items = 3;",
+   "repeated string skipped_setup_checklist_items = 4;"
+  ],
+  "SandProcessMetricsRowRequest": [
+   "double cpu_during_sample_peak_pct = 10;",
+   "double memory_during_sample_peak_mb = 9;",
+   "double sample_avg_mem_mb = 6;",
+   "double sample_peak_mem_mb = 7;",
+   "double session_peak_mem_mb = 8;",
+   "int32 pid = 1;",
+   "int32 ppid = 2;",
+   "int64 sample_cpu_time_ms = 5;",
+   "string process_name = 3;",
+   "string process_name_hash = 4;"
+  ],
+  "SandSetupManifestEntry": [
+   "optional string check = 3;",
+   "string id = 1;",
+   "string setup = 2;"
+  ],
+  "SandTeamSetupManifest": [
+   "repeated SandSetupManifestEntry entries = 4;",
+   "string etag = 3;",
+   "string manifest_id = 1;",
+   "string revision = 2;"
+  ],
+  "SandUpgradeRecommendation": [
+   "ErrorButton cta = 1;",
+   "bool disabled = 2;",
+   "optional string kind = 4;",
+   "optional string supporting_text = 3;"
+  ],
+  "SaveTeamSandSetupManifestRequest": [
+   "repeated SandSetupManifestEntry entries = 3;",
+   "string expected_etag = 2;",
+   "string manifest_id = 1;"
+  ],
+  "SaveTeamSandSetupManifestResponse": [
+   "SandTeamSetupManifest manifest = 1;"
+  ],
+  "ScheduleSandBoxUpgradeRequest": [
+   "bool recurring = 3;",
+   "string local_time = 2;",
+   "string timezone = 1;"
+  ],
+  "ScheduleSandBoxUpgradeResponse": [
+   "SandBoxUpgradeSchedule schedule = 1;"
+  ],
+  "SendGrokBotAgentMessageRequest": [
+   "int64 sent_at_ms = 5;",
+   "string from_agent_id = 1;",
+   "string message_id = 3;",
+   "string text = 4;",
+   "string to_agent_id = 2;"
+  ],
+  "SendGrokBotAgentMessageResponse": [
+   "GrokBotAgentMessageDelivery delivery = 1;",
+   "optional string workflow_id = 4;",
+   "string target_agent_id = 2;",
+   "string target_name = 3;"
+  ],
+  "SendGrokBotDraftRequest": [
+   "GrokBotEmailDraft email = 4;",
+   "GrokBotSlackDraft slack = 5;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 3;"
+  ],
+  "SendGrokBotDraftResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "SendGrokBotUserMessageRequest": [
+   "GrokBotClientSurface source = 13;",
+   "bool is_fork = 7;",
+   "int64 sent_at_ms = 4;",
+   "optional int64 composed_at_ms = 12;",
+   "optional int64 enter_epoch_ms = 11;",
+   "optional string machine_id = 16;",
+   "optional string mcp_config_json = 14;",
+   "optional string reply_to_id = 6;",
+   "optional string rich_text = 5;",
+   "optional string traceparent = 10;",
+   "repeated string attachment_names = 9;",
+   "repeated string attachment_paths = 8;",
+   "string agent_id = 1;",
+   "string message_id = 2;",
+   "string session_id = 15;",
+   "string text = 3;"
+  ],
+  "SendGrokBotUserMessageResponse": [
+   "GrokBotTemporalHarnessMode mode = 2;",
+   "GrokBotUserMessageDelivery delivery = 4;",
+   "bool dispatched = 1;",
+   "optional GrokBotHarnessRefusal refusal = 5;",
+   "optional string workflow_id = 3;"
+  ],
+  "Server": [
+   "McpServedBy served_by = 6;",
+   "repeated .agent.v1.McpToolDefinition tools = 3;",
+   "string account_label = 4;",
+   "string row_server_identifier = 5;",
+   "string server_identifier = 1;",
+   "string status = 2;"
+  ],
+  "ServerStatus": [
+   "McpServedBy served_by = 8;",
+   "bool has_valid_token = 6;",
+   "bool is_available = 2;",
+   "bool requires_auth = 3;",
+   "int32 id = 1;",
+   "optional string auth_url = 4;",
+   "optional string error = 5;",
+   "optional string server_identifier = 7;"
+  ],
+  "SetGrokBotAgentAutomationEnabledRequest": [
+   "bool is_enabled = 3;",
+   "optional string time_zone = 4;",
+   "string agent_id = 1;",
+   "string automation_id = 2;"
+  ],
+  "SetGrokBotAgentAutomationEnabledResponse": [
+   "repeated GrokBotAgentAutomation automations = 1;"
+  ],
+  "SetGrokBotAgentClientStateRequest": [
+   "optional bool hidden_from_sidebar = 6;",
+   "optional bool mark_read = 2;",
+   "optional bool mark_unread = 3;",
+   "optional bool notifications_enabled = 4;",
+   "optional bool notify_on_updates_enabled = 5;",
+   "string agent_id = 1;"
+  ],
+  "SetGrokBotAgentClientStateResponse": [
+   "GrokBotAgentClientState state = 1;"
+  ],
+  "SetGrokBotAgentPluginVariablesRequest": [
+   ".google.protobuf.Struct variables = 3;",
+   "int64 plugin_id = 2;",
+   "string agent_id = 1;"
+  ],
+  "SetGrokBotAgentPluginVariablesResponse": [
+   "GrokBotAgentMarketplace marketplace = 1;",
+   "repeated GrokBotAgentPlugin plugins = 2;"
+  ],
+  "SetGrokBotAgentPluginsRequest": [
+   "repeated GrokBotAgentPluginEntry plugins = 2;",
+   "string agent_id = 1;"
+  ],
+  "SetGrokBotAgentPluginsResponse": [
+   "GrokBotAgentMarketplace marketplace = 1;",
+   "repeated GrokBotAgentPlugin plugins = 2;"
+  ],
+  "SetGrokBotAgentVisibilityRequest": [
+   "GrokBotAgentVisibility visibility = 2;",
+   "string agent_id = 1;"
+  ],
+  "SetGrokBotAgentVisibilityResponse": [
+   "GrokBotAgent agent = 1;",
+   "SetGrokBotAgentVisibilityOutcome outcome = 2;"
+  ],
+  "SetGrokBotMarketplaceListingStatusInternalRequest": [
+   "GrokBotMarketplaceListingStatus status = 2;",
+   "int64 listing_id = 1;"
+  ],
+  "SetGrokBotRoomMembersRequest": [
+   "repeated string member_agent_ids = 2;",
+   "string agent_id = 1;"
+  ],
+  "SetGrokBotRoomMembersResponse": [
+   "GrokBotAgent agent = 1;"
+  ],
+  "SetGrokBotTemplateVisibilityRequest": [
+   "GrokBotTemplateVisibility visibility = 2;",
+   "string share_id = 1;"
+  ],
+  "SetGrokBotTemplateVisibilityResponse": [
+   "GrokBotTemplate template = 1;"
+  ],
+  "SetGrokBotUserMcpSettingsRequest": [
+   "GrokBotUserMcpSettings settings = 1;"
+  ],
+  "SetGrokBotUserMcpSettingsResponse": [
+   "GrokBotUserMcpSettings settings = 1;"
+  ],
+  "SetHardLimitRequest": [
+   "bool clear_conflicting_policy = 9;",
+   "bool clear_per_user_first_party_models_additional_budget_dollars = 12;",
+   "bool clear_per_user_first_party_models_additional_budget_unlimited = 14;",
+   "bool clear_per_user_monthly_limit_dollars = 7;",
+   "bool is_dynamic_team_limit = 8;",
+   "bool no_usage_based_allowed = 3;",
+   "bool preserve_hard_limit_per_user = 5;",
+   "int32 hard_limit = 2;",
+   "int32 per_user_monthly_limit_dollars = 6;",
+   "optional bool auto_alerts_enabled = 10;",
+   "optional bool per_user_first_party_models_additional_budget_unlimited = 13;",
+   "optional int32 hard_limit_per_user = 4;",
+   "optional int32 per_user_first_party_models_additional_budget_dollars = 11;",
+   "optional int32 team_id = 1;"
+  ],
+  "SetMcpConfigRequest": [
+   "bool team_scope = 1;",
+   "int32 team_id = 2;",
+   "string config_json = 3;"
+  ],
+  "SetOnePasswordAlwaysAllowRequest": [
+   "bool always_allow = 2;",
+   "string connection_id = 1;"
+  ],
+  "SharedCanvasSettings": [
+   "bool enabled = 1;"
+  ],
+  "SharedConversationSettings": [
+   "bool enabled = 1;",
+   "optional bool allow_public_indexing = 3;",
+   "repeated SharedConversationVisibility allowed_visibilities = 2;"
+  ],
+  "SkillDescriptor": [
+   "optional .agent.v1.CustomModeDescriptor custom_mode = 7;",
+   "optional string color = 10;",
+   "optional string content = 11;",
+   "optional string description = 2;",
+   "optional string display_name = 8;",
+   "optional string icon = 9;",
+   "optional string source_path = 3;",
+   "optional string source_url = 4;",
+   "repeated string disabled_environments = 6;",
+   "repeated string environments = 5;",
+   "string name = 1;"
+  ],
+  "SlackIntegrationSettings": [
+   "bool hidden = 1;"
+  ],
+  "SpendLimitUsage": [
+   "int32 individual_remaining = 7;",
+   "int32 individual_used = 6;",
+   "int32 total_spend = 1;",
+   "optional int32 individual_limit = 5;",
+   "optional int32 overall_limit = 9;",
+   "optional int32 overall_remaining = 11;",
+   "optional int32 overall_used = 10;",
+   "optional int32 pooled_limit = 2;",
+   "optional int32 pooled_remaining = 4;",
+   "optional int32 pooled_used = 3;",
+   "string limit_type = 8;"
+  ],
+  "StartBulkTeamMemberSandBoxOperationRequest": [
+   "BulkTeamMemberSandBoxAction action = 3;",
+   "bool force = 4;",
+   "int32 team_id = 1;",
+   "repeated int32 user_ids = 2;",
+   "string operation_id = 5;"
+  ],
+  "StartBulkTeamMemberSandBoxOperationResponse": [
+   "string operation_id = 1;"
+  ],
+  "StartGrokBotSlackConnectRequest": [
+   "string agent_id = 1;"
+  ],
+  "StartGrokBotSlackConnectResponse": [
+   "GrokBotSlackConnectOutcome outcome = 2;",
+   "string url = 1;"
+  ],
+  "StatSandBoxStoreObjectRequest": [
+   "string rel_path = 1;"
+  ],
+  "StatSandBoxStoreObjectResponse": [
+   "bool exists = 1;",
+   "int64 last_modified_ms = 4;",
+   "int64 size_bytes = 3;",
+   "string etag = 2;"
+  ],
+  "SubagentDescriptor": [
+   "optional string description = 2;",
+   "optional string source_path = 3;",
+   "optional string source_url = 4;",
+   "string name = 1;"
+  ],
+  "SubmitGrokBotSecretRequest": [
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 4;",
+   "string value = 3;"
+  ],
+  "SubmitGrokBotSecretResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "SubmitGrokBotUserComputerResponsesRequest": [
+   "repeated GrokBotUserComputerResponseFrame frames = 3;",
+   "string credential = 2;",
+   "string machine_id = 1;"
+  ],
+  "SubmitGrokBotUserComputerResponsesResponse": [
+   "uint32 accepted_count = 1;"
+  ],
+  "SubmitGrokBotUserFormRequest": [
+   "GrokBotUserFormClientPlatform platform = 5;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 4;"
+  ],
+  "SubmitGrokBotUserFormResponse": [
+   "bool accepted = 1;",
+   "optional GrokBotHarnessRefusal refusal = 2;"
+  ],
+  "SubmitLogsRequest": [
+   "repeated ClientLogEntry logs = 1;"
+  ],
+  "SubmitLogsResponse": [
+   "bool success = 1;",
+   "optional string error_message = 2;",
+   "uint32 logs_dropped = 4;",
+   "uint32 logs_processed = 3;"
+  ],
+  "SwitchModelAction": [
+   "optional bool max_mode = 3;",
+   "optional string suggested_model = 1;",
+   "repeated SwitchModelAction.ModelParameterValue parameters = 2;",
+   "string id = 1;",
+   "string value = 2;"
+  ],
+  "Target": [
+   "string account_key = 2;",
+   "string server_url = 1;"
+  ],
+  "Team": [
+   "PrivateInferenceEnablement private_inference_enablement = 38;",
+   "TeamRole role = 3;",
+   "bool admin_only_usage_pricing = 9;",
+   "bool allow_domain_join = 25;",
+   "bool allow_sso = 8;",
+   "bool dashboard_analytics_requires_admin = 23;",
+   "bool data_sharing_discount_eligible = 22;",
+   "bool has_billing = 5;",
+   "bool individual_spend_limits_blocked = 24;",
+   "bool is_direct_member = 36;",
+   "bool is_enterprise = 13;",
+   "bool new_member_usage_promo_eligible = 31;",
+   "bool privacy_mode_forced = 7;",
+   "bool privacy_mode_migration_opted_out = 14;",
+   "bool scim_require_user_directory = 29;",
+   "bool self_serve_tiered_pricing_enabled = 30;",
+   "bool sso_enabled = 27;",
+   "bool verified = 12;",
+   "int32 id = 2;",
+   "int32 request_quota_per_seat = 6;",
+   "int32 seats = 4;",
+   "optional int32 purchased_seats = 17;",
+   "optional int32 total_committed_dollars = 21;",
+   "optional int64 billing_cycle_end = 19;",
+   "optional int64 billing_cycle_start = 18;",
+   "optional int64 customer_balance_cents = 28;",
+   "optional int64 deleted_at_ms = 34;",
+   "optional string pricing_strategy = 20;",
+   "repeated string domain_join_domains = 26;",
+   "repeated string granted_permissions = 35;",
+   "string bedrock_external_id = 15;",
+   "string bedrock_iam_role = 11;",
+   "string membership_type = 16;",
+   "string name = 1;",
+   "string subscription_status = 10;",
+   "string team_slug = 37;"
+  ],
+  "TeamAdminModelRef": [
+   "repeated TeamAdminModelRef.ModelParameterValue parameters = 2;",
+   "string id = 1;",
+   "string model_id = 1;",
+   "string value = 2;"
+  ],
+  "TeamAdminNewChatModelResetRule": [
+   "TeamAdminModelRef source_model = 1;",
+   "TeamAdminModelRef target_model = 2;"
+  ],
+  "TeamAdminNewChatModelResetSettings": [
+   "bool enabled = 1;",
+   "repeated TeamAdminNewChatModelResetRule rules = 2;"
+  ],
+  "TeamMarketplaceConfig": [
+   "int64 created_at = 3;",
+   "int64 updated_at = 4;",
+   "optional int32 configured_by = 2;",
+   "repeated MarketplaceAccessGrant access_grants = 5;",
+   "repeated int64 directory_group_ids = 1;"
+  ],
+  "TeamMember": [
+   "TeamMemberBillingTier billing_tier = 6;",
+   "TeamMemberBillingTier pending_billing_tier = 7;",
+   "TeamRole role = 3;",
+   "bool is_removed = 5;",
+   "bool role_is_managed = 8;",
+   "int32 id = 2;",
+   "string email = 4;",
+   "string name = 1;"
+  ],
+  "TeamMemberSandBoxPod": [
+   "optional int64 created_at_ms = 7;",
+   "optional int64 last_active_at_ms = 8;",
+   "optional string failure_reason = 10;",
+   "optional string image_tag = 6;",
+   "optional string node_id = 9;",
+   "string cluster = 1;",
+   "string flavor = 4;",
+   "string pod_id = 2;",
+   "string run_state = 5;",
+   "string tenant_id = 3;"
+  ],
+  "TeamPluginPopularityCount": [
+   "int32 member_install_count = 2;",
+   "int64 plugin_id = 1;"
+  ],
+  "TextToSpeechRequest": [
+   "optional float speed = 4;",
+   "optional string language = 3;",
+   "optional string voice_id = 2;",
+   "string text = 1;"
+  ],
+  "TextToSpeechResponse": [
+   "bytes audio = 1;",
+   "int64 synthesis_time_ms = 3;",
+   "string mime_type = 2;"
+  ],
+  "TooltipData": [
+   "bool secondary_warning_text = 3;",
+   "optional string markdown_content = 7;",
+   "string icon = 4;",
+   "string primary_text = 1;",
+   "string secondary_text = 2;",
+   "string tertiary_text = 5;",
+   "string tertiary_text_url = 6;"
+  ],
+  "TrackEventsRequest": [
+   "repeated AnalyticsEvent events = 1;"
+  ],
+  "TranscribeAudioRequest": [
+   "bytes audio = 1;",
+   "optional string language = 3;",
+   "string mime_type = 2;"
+  ],
+  "TranscribeAudioResponse": [
+   "int64 transcription_time_ms = 2;",
+   "string text = 1;"
+  ],
+  "UninstallGrokBotSlackAppRequest": [
+   "string agent_id = 1;"
+  ],
+  "UninstallGrokBotSlackAppResponse": [
+   "GrokBotSlackUninstallOutcome outcome = 1;",
+   "optional string slack_error = 3;",
+   "optional string slack_team_id = 2;",
+   "optional uint32 retry_after_seconds = 4;"
+  ],
+  "UninstallUserPluginRequest": [
+   "int64 plugin_id = 1;"
+  ],
+  "UninstallUserPluginResponse": [
+   "bool success = 1;"
+  ],
+  "UpdateGrokBotAgentMarketplaceRequest": [
+   "optional string description = 3;",
+   "optional string display_name = 2;",
+   "string agent_id = 1;"
+  ],
+  "UpdateGrokBotAgentMarketplaceResponse": [
+   "GrokBotAgentMarketplace marketplace = 1;"
+  ],
+  "UpdateGrokBotAgentRequest": [
+   ".google.protobuf.Empty clear_avatar = 7;",
+   "string avatar_color = 6;",
+   "string avatar_data_url = 8;",
+   "string avatar_shape = 5;",
+   "string description = 3;",
+   "string id = 1;",
+   "string name = 2;",
+   "string title = 4;"
+  ],
+  "UpdateGrokBotAgentResponse": [
+   "GrokBotAgent agent = 1;"
+  ],
+  "UpdateGrokBotAgentSkillRequest": [
+   "optional string description = 3;",
+   "string agent_id = 1;",
+   "string content = 4;",
+   "string name = 2;"
+  ],
+  "UpdateGrokBotAgentSkillResponse": [
+   "GrokBotAgentMarketplace marketplace = 1;",
+   "GrokBotAgentPluginSkill skill = 3;",
+   "repeated GrokBotAgentPlugin plugins = 2;"
+  ],
+  "UpdateGrokBotMarketplaceCategoryInternalRequest": [
+   "int64 category_id = 1;",
+   "optional string name = 2;"
+  ],
+  "UpdateGrokBotMarketplaceCreatorInternalRequest": [
+   "int64 creator_id = 1;",
+   "optional bool replace_handles = 5;",
+   "optional string name = 2;",
+   "optional string profile_photo_url = 3;"
+  ],
+  "UpdateGrokBotMarketplaceListingInternalRequest": [
+   "GrokBotMarketplaceDefaultAvatar default_avatar = 7;",
+   "int64 listing_id = 1;",
+   "optional bool replace_categories = 13;",
+   "optional int64 creator_id = 11;",
+   "optional string category = 3;",
+   "optional string description = 5;",
+   "optional string name = 4;",
+   "optional string slug = 2;",
+   "repeated int64 category_ids = 12;",
+   "string image_url = 6;"
+  ],
+  "UpdateGrokBotMarketplaceListingTemplateInternalRequest": [
+   "int64 listing_id = 1;",
+   "string recipe_json = 2;"
+  ],
+  "UpdateGrokBotUserRuntimeSettingsRequest": [
+   "optional GrokBotPinnedAgents pinned_agents = 5;",
+   "optional GrokBotSidebarSections sidebar_sections = 6;",
+   "optional bool has_seen_onboarding = 7;"
+  ],
+  "UpdateGrokBotUserRuntimeSettingsResponse": [
+   "GrokBotUserRuntimeSettings settings = 1;"
+  ],
+  "UpdateSandMachineLabelRequest": [
+   "string label = 2;",
+   "string machine_id = 1;"
+  ],
+  "UpdateSandMachineLabelResponse": [
+   "SandMachine machine = 1;"
+  ],
+  "UpdateSandMachineLocalToolPermissionRequest": [
+   "string local_tool_permission = 2;",
+   "string machine_id = 1;"
+  ],
+  "UpdateSandMachineLocalToolPermissionResponse": [
+   "SandMachine machine = 1;"
+  ],
+  "UpdateSandMachineMessagesEnabledRequest": [
+   "bool messages_enabled = 2;",
+   "string machine_id = 1;"
+  ],
+  "UpdateSandMachineMessagesEnabledResponse": [
+   "SandMachine machine = 1;"
+  ],
+  "UpdateUserNameRequest": [
+   "string first_name = 1;",
+   "string last_name = 2;"
+  ],
+  "UpdateUserPluginInstallRequest": [
+   ".google.protobuf.Struct variables = 6;",
+   "int64 plugin_id = 1;",
+   "optional bool is_enabled = 3;",
+   "optional string pinned_git_ref = 5;"
+  ],
+  "UpdateUserPluginInstallResponse": [
+   "UserPluginInstall install = 1;"
+  ],
+  "UpgradeAction": [
+   "optional DashboardAction dashboard_action = 4;",
+   "optional bool allow_trial = 3;",
+   "optional bool try_immediate_upgrade = 2;",
+   "string membership_to_upgrade_to = 1;"
+  ],
+  "UploadGrokBotAgentAttachmentChunkRequest": [
+   "bytes data = 6;",
+   "int64 offset = 4;",
+   "int64 total_size = 5;",
+   "optional string session_id = 8;",
+   "optional string sha256_hex = 7;",
+   "string agent_id = 1;",
+   "string file_name = 3;",
+   "string upload_id = 2;"
+  ],
+  "UploadGrokBotAgentAttachmentChunkResponse": [
+   "int64 received_bytes = 1;",
+   "optional string path = 2;"
+  ],
+  "UploadIssueTraceRequest": [
+   "string payload = 2;",
+   "string payload_hash = 3;",
+   "string token = 1;"
+  ],
+  "UploadIssueTraceResponse": [
+   "int64 size = 2;",
+   "string event_id = 1;"
+  ],
+  "UpsertGrokBotUserFormVaultEntryRequest": [
+   "GrokBotUserFormVaultEntry entry = 1;"
+  ],
+  "UrlAction": [
+   "string url = 1;"
+  ],
+  "UserAgentStoreSkillsSyncSettings": [
+   "bool allowed = 1;"
+  ],
+  "UserPluginInstall": [
+   "Plugin plugin = 8;",
+   "bool is_enabled = 4;",
+   "int32 user_id = 1;",
+   "int64 created_at = 6;",
+   "int64 plugin_id = 2;",
+   "int64 updated_at = 7;",
+   "optional string pinned_git_ref = 10;"
+  ],
+  "ValidateMcpOAuthTokensRequest": [
+   "optional string service_account_id = 2;",
+   "repeated ValidateMcpOAuthTokensRequest.Target targets = 3;",
+   "repeated string server_identifiers = 4;",
+   "repeated string server_urls = 1;",
+   "string account_key = 2;",
+   "string server_url = 1;"
+  ],
+  "ValidateMcpOAuthTokensResponse": [
+   "McpServedBy served_by = 5;",
+   "bool has_valid_token = 2;",
+   "optional string server_identifier = 4;",
+   "repeated ValidateMcpOAuthTokensResponse.Result results = 1;",
+   "string account_key = 3;",
+   "string server_url = 1;"
+  ],
+  "VoteGrokBotFeedbackRequest": [
+   "GrokBotFeedbackAction action = 3;",
+   "optional string comment = 5;",
+   "repeated string categories = 4;",
+   "string agent_id = 1;",
+   "string entry_id = 2;",
+   "string session_id = 6;"
+  ],
+  "VoteGrokBotFeedbackResponse": [
+   "optional GrokBotHarnessRefusal refusal = 1;"
+  ],
+  "WatchGrokBotTranscriptsRequest": [
+   "optional bool include_unlisted_agents = 2;",
+   "repeated GrokBotTranscriptCursor cursors = 1;",
+   "uint32 inline_body_max_bytes = 3;"
+  ],
+  "WatchGrokBotUserComputerConnected": [
+   "uint32 pending_request_count = 1;"
+  ],
+  "WatchGrokBotUserComputerHeartbeat": [
+   "uint32 pending_request_count = 1;"
+  ],
+  "WatchGrokBotUserComputerRequestsEvent": [
+   "WatchGrokBotUserComputerConnected connected = 1;",
+   "WatchGrokBotUserComputerHeartbeat heartbeat = 3;",
+   "WatchGrokBotUserComputerNotify notify = 2;"
+  ],
+  "WatchGrokBotUserComputerRequestsRequest": [
+   "GrokBotUserComputerHello hello = 3;",
+   "string credential = 2;",
+   "string machine_id = 1;"
+  ],
+  "WatchSandBoxMigrationRequest": [
+   "bool include_finished = 2;",
+   "string from_offset_key = 1;"
+  ],
+  "WorkspaceTrustControls": [
+   "bool enabled = 1;"
+  ]
+ },
+ "schema_version": "0.51.0",
+ "services": {
+  "AiService": [
+   "AvailableModels",
+   "ReportClientNumericMetrics",
+   "ReportSandProcessMetrics",
+   "RunGenerateImage",
+   "TextToSpeech",
+   "TranscribeAudio"
+  ],
+  "AnalyticsService": [
+   "Batch",
+   "BootstrapStatsig",
+   "DownloadIssueTraces",
+   "GetFirstWindowStatsigDecision",
+   "IngestConversation",
+   "SubmitLogs",
+   "TrackEvents",
+   "UploadIssueTrace"
+  ],
+  "BackgroundComposerService": [
+   "GetBackgroundComposerUserSettings"
+  ],
+  "DashboardService": [
+   "CancelSandTrial",
+   "CheckHttpMcpStatus",
+   "ClientAction",
+   "CompleteMcpOAuth",
+   "DeleteMcpOAuthAccount",
+   "DeleteMcpOAuthToken",
+   "ExecuteSandMcpTool",
+   "GetAggregatedUsageEvents",
+   "GetAvailableMcpServers",
+   "GetCanvasPayload",
+   "GetCurrentPeriodUsage",
+   "GetDailySpendByCategory",
+   "GetEffectiveUserPlugins",
+   "GetHardLimit",
+   "GetManagedSkills",
+   "GetMcpConfig",
+   "GetMe",
+   "GetMonthlyBillingCycle",
+   "GetPluginMcpConfig",
+   "GetSandAccessStatus",
+   "GetSandMachineMessagesEnabled",
+   "GetSandTrialClaimStatus",
+   "GetSandUsageStatus",
+   "GetTeamAdminSettingsOrEmptyIfNotInTeam",
+   "GetTeamMembers",
+   "GetTeamPluginPopularity",
+   "GetTeams",
+   "GetUserPrivacyMode",
+   "InstallUserPlugin",
+   "ListMarketplacePlugins",
+   "ListMarketplaces",
+   "ListSandMachines",
+   "ListSandMcpTools",
+   "ListUserCanvases",
+   "RegisterSandMachine",
+   "RenameMcpOAuthAccount",
+   "SetHardLimit",
+   "SetMcpConfig",
+   "UninstallUserPlugin",
+   "UpdateSandMachineLabel",
+   "UpdateSandMachineLocalToolPermission",
+   "UpdateSandMachineMessagesEnabled",
+   "UpdateUserName",
+   "UpdateUserPluginInstall",
+   "ValidateMcpOAuthTokens"
+  ],
+  "GrokBotService": [
+   "AbortSandBoxStoreMultipartWrites",
+   "ActivateGrokBotTemplateVersion",
+   "AddGrokBotAgentSkill",
+   "AdminDeleteGrokBotAgent",
+   "AdminForceDeleteGrokBotSessionBox",
+   "AdminForceRecreateSandBox",
+   "AdminGetGrokBotAgentDefinition",
+   "AdminGetGrokBotSessionBox",
+   "AdminGetGrokBotTeamAgentSharedState",
+   "AdminGetSandAgentTranscriptPage",
+   "AdminGetSandBoxHostStatus",
+   "AdminGetSandBoxStoreStatus",
+   "AdminHibernateGrokBotSessionBox",
+   "AdminHibernateSandBox",
+   "AdminListGrokBotSessionBoxes",
+   "AdminListGrokBotTeamAgents",
+   "AdminListSandAgents",
+   "AdminListSandBoxStoreManifestVersions",
+   "AdminReapGrokBotSessionBoxNow",
+   "AdminRecreateSandBox",
+   "AdminRestoreSandBoxStoreSnapshot",
+   "AdminRetryGrokBotSlackAppRemoval",
+   "AdminSnapshotSandBoxStore",
+   "AdminUpdateSandBoxHost",
+   "AdminWatchSandBoxMigration",
+   "ApproveOnePasswordCredentialRequest",
+   "BeginOnePasswordConnection",
+   "CancelGrokBotRoomMemberTurn",
+   "CancelGrokBotUserComputerRequest",
+   "CancelSandBoxUpgrade",
+   "ClearGrokBotHarnessMigrationHoldInternal",
+   "CommitGrokBotTranscriptEntries",
+   "CompleteOnePasswordConnection",
+   "CompleteSandBoxStoreMultipartWrites",
+   "CreateGrokBotAgent",
+   "CreateGrokBotAgentFromTemplate",
+   "CreateGrokBotMarketplaceCategoryInternal",
+   "CreateGrokBotMarketplaceCreatorInternal",
+   "CreateGrokBotMarketplaceListingInternal",
+   "CreateGrokBotRoom",
+   "CreateGrokBotTemplate",
+   "CreateGrokBotTemporalAgent",
+   "DeleteGrokBotAgent",
+   "DeleteGrokBotAgentAutomation",
+   "DeleteGrokBotMarketplaceListingInternal",
+   "DeleteGrokBotSecret",
+   "DeleteGrokBotTemplate",
+   "DeleteGrokBotUserFormVaultEntry",
+   "DeleteOnePasswordConnection",
+   "DeleteTeamSandSetupManifest",
+   "DeliverGrokBotRoomMemberTurnResult",
+   "DenyOnePasswordCredentialRequest",
+   "DiscardGrokBotDraft",
+   "DismissGrokBotUserForm",
+   "DismissGrokBotWidget",
+   "EndGrokBotBoxHandoff",
+   "EnsureGrokBotBoxHarnessMigrationPass",
+   "EnsureSandBox",
+   "EnsureSandBoxWindow",
+   "ForceRecreateSandBox",
+   "GetBulkTeamMemberSandBoxOperationStatus",
+   "GetGrokBotAgentPluginFile",
+   "GetGrokBotAgentPlugins",
+   "GetGrokBotHarnessMigrationStatusInternal",
+   "GetGrokBotMarketplaceCategoryInternal",
+   "GetGrokBotMarketplaceCreatorInternal",
+   "GetGrokBotMarketplaceListingInternal",
+   "GetGrokBotMarketplaceListingSourceTemplateInternal",
+   "GetGrokBotMarketplaceListingTemplateInternal",
+   "GetGrokBotRuntimeCapabilities",
+   "GetGrokBotSendStatus",
+   "GetGrokBotSlackInstallState",
+   "GetGrokBotTemplateExportPolicy",
+   "GetGrokBotTemplateForSourceAgent",
+   "GetGrokBotTemplateImportDetails",
+   "GetGrokBotTemplateVersion",
+   "GetGrokBotUserMcpSettings",
+   "GetGrokBotUserRuntimeSettings",
+   "GetOnePasswordState",
+   "GetPublicGrokBotMarketplaceListing",
+   "GetPublicGrokBotTemplate",
+   "GetSandBoxRunState",
+   "GetSandBoxUpgradeSchedule",
+   "GetTeamMemberSandBoxMigrationStatus",
+   "InstallGrokBotSlackApp",
+   "InterruptGrokBotAgentRun",
+   "InvalidateGrokBotUserSkillsCache",
+   "IssueGrokBotUserComputerCredential",
+   "KillTeamMemberSandBox",
+   "ListGrokBotAccountAutomations",
+   "ListGrokBotAgentAutomations",
+   "ListGrokBotAgentSessions",
+   "ListGrokBotAgentSkills",
+   "ListGrokBotAgentTodos",
+   "ListGrokBotAgents",
+   "ListGrokBotMarketplaceCategoriesInternal",
+   "ListGrokBotMarketplaceCreatorsInternal",
+   "ListGrokBotMarketplaceListingsInternal",
+   "ListGrokBotMemoryShards",
+   "ListGrokBotSecrets",
+   "ListGrokBotStripeLinkPaymentMethods",
+   "ListGrokBotTemplates",
+   "ListGrokBotTranscriptEntries",
+   "ListGrokBotUserComputers",
+   "ListGrokBotUserFormVaultEntries",
+   "ListGrokBotUserFormVaultKeys",
+   "ListPublicGrokBotMarketplaceListings",
+   "ListSandBoxStoreObjects",
+   "ListSandBoxes",
+   "ListSandSetupManifests",
+   "ListTeamMemberSandBoxes",
+   "ListTeamSandSetupManifests",
+   "MintSandVoiceCallSecret",
+   "NotifySandAgentTurnFinished",
+   "OpenGrokBotUserComputerRequest",
+   "PollGrokBotUserComputerRequests",
+   "PresignGrokBotMarketplaceCreatorProfileUploadInternal",
+   "PresignGrokBotMarketplaceImageUploadInternal",
+   "PresignSandBoxStoreReads",
+   "PresignSandBoxStoreWrites",
+   "PreviewGrokBotMarketplaceSourceInternal",
+   "PublishGrokBotUserSkillsSnapshot",
+   "PutGrokBotMemoryShard",
+   "PutGrokBotSecret",
+   "RaiseGrokBotVirtualCard",
+   "ReactToGrokBotMessage",
+   "ReadGrokBotAgentAttachmentChunk",
+   "RecreateSandBox",
+   "RecreateTeamMemberSandBox",
+   "ReinstallGrokBotSlackApp",
+   "RemoveGrokBotAgentSkill",
+   "ReportGrokBotClientPresence",
+   "ReportSandBoxHostState",
+   "RequestGrokBotRoomMemberTurn",
+   "RescheduleSandBoxUpgrade",
+   "ResolveGrokBotAutoReviewApproval",
+   "ResolveGrokBotCredentialRequest",
+   "ResolveGrokBotLocalToolPermission",
+   "ResolveGrokBotVirtualCardApproval",
+   "RespondGrokBotWidget",
+   "SaveTeamSandSetupManifest",
+   "ScheduleSandBoxUpgrade",
+   "SendGrokBotAgentMessage",
+   "SendGrokBotDraft",
+   "SendGrokBotUserMessage",
+   "SetGrokBotAgentAutomationEnabled",
+   "SetGrokBotAgentClientState",
+   "SetGrokBotAgentPluginVariables",
+   "SetGrokBotAgentPlugins",
+   "SetGrokBotAgentVisibility",
+   "SetGrokBotMarketplaceListingStatusInternal",
+   "SetGrokBotRoomMembers",
+   "SetGrokBotTemplateVisibility",
+   "SetGrokBotUserMcpSettings",
+   "SetOnePasswordAlwaysAllow",
+   "StartBulkTeamMemberSandBoxOperation",
+   "StartGrokBotSlackConnect",
+   "StatSandBoxStoreObject",
+   "SubmitGrokBotSecret",
+   "SubmitGrokBotUserComputerResponses",
+   "SubmitGrokBotUserForm",
+   "SyncOnePasswordConnections",
+   "UninstallGrokBotSlackApp",
+   "UpdateGrokBotAgent",
+   "UpdateGrokBotAgentMarketplace",
+   "UpdateGrokBotAgentSkill",
+   "UpdateGrokBotMarketplaceCategoryInternal",
+   "UpdateGrokBotMarketplaceCreatorInternal",
+   "UpdateGrokBotMarketplaceListingInternal",
+   "UpdateGrokBotMarketplaceListingTemplateInternal",
+   "UpdateGrokBotUserRuntimeSettings",
+   "UploadGrokBotAgentAttachmentChunk",
+   "UpsertGrokBotUserFormVaultEntry",
+   "VoteGrokBotFeedback",
+   "WatchGrokBotTranscripts",
+   "WatchGrokBotUserComputerRequests",
+   "WatchSandBoxMigration"
+  ],
+  "SandBoxService": [
+   "AbortSandBoxStoreMultipartWrites",
+   "AdminForceRecreateSandBox",
+   "AdminGetSandAgentTranscriptPage",
+   "AdminGetSandBoxHostStatus",
+   "AdminGetSandBoxStoreStatus",
+   "AdminHibernateSandBox",
+   "AdminListSandAgents",
+   "AdminListSandBoxStoreManifestVersions",
+   "AdminRecreateSandBox",
+   "AdminRestoreSandBoxStoreSnapshot",
+   "AdminSnapshotSandBoxStore",
+   "AdminUpdateSandBoxHost",
+   "AdminWatchSandBoxMigration",
+   "ApproveOnePasswordCredentialRequest",
+   "BeginOnePasswordConnection",
+   "CancelSandBoxUpgrade",
+   "CompleteOnePasswordConnection",
+   "CompleteSandBoxStoreMultipartWrites",
+   "DeleteOnePasswordConnection",
+   "DeleteTeamSandSetupManifest",
+   "DenyOnePasswordCredentialRequest",
+   "EnsureSandBox",
+   "EnsureSandBoxWindow",
+   "ForceRecreateSandBox",
+   "GetBulkTeamMemberSandBoxOperationStatus",
+   "GetOnePasswordState",
+   "GetSandBoxRunState",
+   "GetSandBoxUpgradeSchedule",
+   "GetTeamMemberSandBoxMigrationStatus",
+   "KillTeamMemberSandBox",
+   "ListSandBoxStoreObjects",
+   "ListSandBoxes",
+   "ListSandSetupManifests",
+   "ListTeamMemberSandBoxes",
+   "ListTeamSandSetupManifests",
+   "MintSandVoiceCallSecret",
+   "NotifySandAgentTurnFinished",
+   "PresignSandBoxStoreReads",
+   "PresignSandBoxStoreWrites",
+   "RecreateSandBox",
+   "RecreateTeamMemberSandBox",
+   "RescheduleSandBoxUpgrade",
+   "SaveTeamSandSetupManifest",
+   "ScheduleSandBoxUpgrade",
+   "SetOnePasswordAlwaysAllow",
+   "StartBulkTeamMemberSandBoxOperation",
+   "StatSandBoxStoreObject",
+   "SyncOnePasswordConnections",
+   "WatchSandBoxMigration"
+  ]
+ }
+}
