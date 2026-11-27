@@ -17,21 +17,38 @@ import (
 	"sync"
 	"time"
 
+	"gbot-go/internal/auth"
 	"gbot-go/internal/grokbot"
 )
 
 const (
-	defaultWatchIntervalSec   = 30
-	defaultStreamBackoff      = 1 * time.Second
-	maxStreamBackoff          = 15 * time.Second
-	maxWatchHumanRunes        = 200
-	maxWatchRecentKeys        = 200
-	watchPageSize             = 100
-	watchMaxPages             = 20
-	watchInlineBodyMaxBytes   = 65536
+	defaultWatchAccount     = auth.DefaultMainAccountName
+	defaultWatchIntervalSec = 30
+	defaultStreamBackoff    = 1 * time.Second
+	maxStreamBackoff        = 15 * time.Second
+	maxWatchHumanRunes      = 200
+	maxWatchRecentKeys      = 200
+	watchPageSize           = 100
+	watchMaxPages           = 20
+	watchInlineBodyMaxBytes = 65536
 )
 
-// WatchState persists per-(bot, session) cursors across watch runs.
+var watchStateMu sync.Mutex
+
+// WatchStateFile is the on-disk watch-state.json layout (v2 separates cursors per account).
+type WatchStateFile struct {
+	Version  int                          `json:"version"`
+	Accounts map[string]WatchAccountState `json:"accounts,omitempty"`
+	// Legacy v1 field read only during migration into Accounts["main"].
+	Cursors map[string]WatchCursor `json:"cursors,omitempty"`
+}
+
+// WatchAccountState holds all cursors for one named account.
+type WatchAccountState struct {
+	Cursors map[string]WatchCursor `json:"cursors"`
+}
+
+// WatchState persists per-(bot, session) cursors for one account across watch runs.
 type WatchState struct {
 	Version int                    `json:"version"`
 	Cursors map[string]WatchCursor `json:"cursors"`
@@ -76,44 +93,146 @@ func DefaultWatchStatePath() (string, error) {
 	return filepath.Join(home, ".config", "grokbot-go", "watch-state.json"), nil
 }
 
-func loadWatchState(path string) (WatchState, error) {
+func loadWatchStateFileLocked(path string) (WatchStateFile, bool, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return WatchState{
-				Version: 1,
-				Cursors: make(map[string]WatchCursor),
-			}, nil
+			return WatchStateFile{
+				Version:  2,
+				Accounts: make(map[string]WatchAccountState),
+			}, false, nil
 		}
-		return WatchState{}, fmt.Errorf("read watch state %s: %w", path, err)
+		return WatchStateFile{}, false, fmt.Errorf("read watch state %s: %w", path, err)
 	}
 	if strings.TrimSpace(string(raw)) == "" {
-		return WatchState{
-			Version: 1,
-			Cursors: make(map[string]WatchCursor),
-		}, nil
+		return WatchStateFile{
+			Version:  2,
+			Accounts: make(map[string]WatchAccountState),
+		}, false, nil
 	}
-	var st WatchState
-	if err := json.Unmarshal(raw, &st); err != nil {
-		return WatchState{}, fmt.Errorf("parse watch state %s: %w", path, err)
+	var file WatchStateFile
+	if err := json.Unmarshal(raw, &file); err != nil {
+		return WatchStateFile{}, false, fmt.Errorf("parse watch state %s: %w", path, err)
 	}
-	if st.Version == 0 {
-		st.Version = 1
+
+	migrated := false
+	if file.Accounts == nil && (file.Version < 2 || len(file.Cursors) > 0) {
+		file.Accounts = make(map[string]WatchAccountState)
+		if len(file.Cursors) > 0 {
+			file.Accounts[defaultWatchAccount] = WatchAccountState{
+				Cursors: file.Cursors,
+			}
+		}
+		file.Cursors = nil
+		file.Version = 2
+		migrated = true
+	} else {
+		if file.Version < 2 {
+			file.Version = 2
+			migrated = true
+		}
+		if file.Accounts == nil {
+			file.Accounts = make(map[string]WatchAccountState)
+		}
 	}
-	if st.Cursors == nil {
-		st.Cursors = make(map[string]WatchCursor)
+	for acct, st := range file.Accounts {
+		if st.Cursors == nil {
+			st.Cursors = make(map[string]WatchCursor)
+			file.Accounts[acct] = st
+		}
 	}
-	return st, nil
+	return file, migrated, nil
+}
+
+func resolveWatchAccountKey(opts Options) string {
+	if key := strings.TrimSpace(opts.WatchKey); key != "" {
+		return key
+	}
+	if acct := strings.TrimSpace(opts.Account); acct != "" {
+		return acct
+	}
+	if env := strings.TrimSpace(os.Getenv("GROKBOT_AUTH_FILE")); env != "" {
+		cleanEnv := filepath.Clean(env)
+		if accPath, err := opts.accountsPath(); err == nil {
+			if known, err := auth.KnownAccountsMap(accPath); err == nil {
+				for _, name := range auth.SortedAccountNames(known) {
+					if filepath.Clean(known[name]) == cleanEnv {
+						return name
+					}
+				}
+			}
+		}
+		sum := sha256.Sum256([]byte(cleanEnv))
+		return "file:" + hex.EncodeToString(sum[:8])
+	}
+	return defaultWatchAccount
+}
+
+func loadWatchStateForAccount(path, accountKey string) (WatchState, error) {
+	if strings.TrimSpace(accountKey) == "" {
+		accountKey = defaultWatchAccount
+	}
+	watchStateMu.Lock()
+	defer watchStateMu.Unlock()
+
+	file, migrated, err := loadWatchStateFileLocked(path)
+	if err != nil {
+		return WatchState{}, err
+	}
+	if migrated {
+		if err := writeAtomicJSON0600(path, file); err != nil {
+			return WatchState{}, err
+		}
+	}
+	cursors := make(map[string]WatchCursor)
+	if acctState, ok := file.Accounts[accountKey]; ok {
+		for k, v := range acctState.Cursors {
+			cursors[k] = v
+		}
+	}
+	return WatchState{
+		Version: file.Version,
+		Cursors: cursors,
+	}, nil
+}
+
+func saveWatchStateForAccount(path, accountKey string, st WatchState) error {
+	if strings.TrimSpace(accountKey) == "" {
+		accountKey = defaultWatchAccount
+	}
+	watchStateMu.Lock()
+	defer watchStateMu.Unlock()
+
+	file, _, err := loadWatchStateFileLocked(path)
+	if err != nil {
+		return err
+	}
+	cursors := make(map[string]WatchCursor, len(st.Cursors))
+	for k, v := range st.Cursors {
+		cursors[k] = v
+	}
+	file.Version = 2
+	file.Cursors = nil
+	file.Accounts[accountKey] = WatchAccountState{
+		Cursors: cursors,
+	}
+	return writeAtomicJSON0600(path, file)
+}
+
+func loadWatchState(path string) (WatchState, error) {
+	return loadWatchStateForAccount(path, defaultWatchAccount)
 }
 
 func saveWatchState(path string, st WatchState) error {
-	if st.Version == 0 {
-		st.Version = 1
+	if st.Version == 1 {
+		if st.Cursors == nil {
+			st.Cursors = make(map[string]WatchCursor)
+		}
+		watchStateMu.Lock()
+		defer watchStateMu.Unlock()
+		return writeAtomicJSON0600(path, st)
 	}
-	if st.Cursors == nil {
-		st.Cursors = make(map[string]WatchCursor)
-	}
-	return writeAtomicJSON0600(path, st)
+	return saveWatchStateForAccount(path, defaultWatchAccount, st)
 }
 
 func runWatch(ctx context.Context, args []string, opts Options) int {
@@ -127,8 +246,12 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 	fromStart := fs.Bool("from-start", false, "Emit existing history on first run for a bot")
 	includeTeam := fs.Bool("include-team", false, "Include team bots when --bot is not specified")
 	showAll := fs.Bool("all", false, "Include entries with empty text")
+	watchKey := fs.String("watch-key", "", "Watch-state namespace override (independent cursors, e.g. for notify listeners)")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if strings.TrimSpace(*watchKey) != "" {
+		opts.WatchKey = *watchKey
 	}
 	if fs.NArg() > 0 {
 		fmt.Fprintln(opts.stderr(), "usage: gbot-go watch [--stream] [--bot <name>] [--interval <seconds>] [--once] [--json] [--from-start]")
@@ -154,7 +277,8 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 		}
 	}
 
-	state, err := loadWatchState(statePath)
+	accountKey := resolveWatchAccountKey(opts)
+	state, err := loadWatchStateForAccount(statePath, accountKey)
 	if err != nil {
 		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
 		return 1
@@ -186,6 +310,7 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 
 	cfg := watchConfig{
 		client:      client,
+		accountKey:  accountKey,
 		statePath:   statePath,
 		state:       &state,
 		fixedAgent:  fixedAgent,
@@ -226,6 +351,7 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 
 type watchConfig struct {
 	client      *grokbot.Client
+	accountKey  string
 	statePath   string
 	state       *WatchState
 	fixedAgent  *grokbot.Agent
@@ -295,7 +421,7 @@ func pollAgentWatch(ctx context.Context, cfg watchConfig, agent grokbot.Agent) e
 		}
 		nextCur := advanceCursor(WatchCursor{}, false, botName, agent.AgentID, sessionID, page.Generation, page.Entries, nil, cfg.now())
 		cfg.state.Cursors[key] = nextCur
-		return saveWatchState(cfg.statePath, *cfg.state)
+		return saveWatchStateForAccount(cfg.statePath, cfg.accountKey, *cfg.state)
 	}
 
 	prevGen := cur.Generation
@@ -317,7 +443,7 @@ func pollAgentWatch(ctx context.Context, cfg watchConfig, agent grokbot.Agent) e
 	if !exists || len(newEntries) > 0 || genChanged || cur.BotName != botName {
 		nextCur := advanceCursor(cur, exists && !genChanged, botName, agent.AgentID, sessionID, page.Generation, page.Entries, nil, cfg.now())
 		cfg.state.Cursors[key] = nextCur
-		return saveWatchState(cfg.statePath, *cfg.state)
+		return saveWatchStateForAccount(cfg.statePath, cfg.accountKey, *cfg.state)
 	}
 	return nil
 }
@@ -552,7 +678,7 @@ func runStreamOnce(ctx context.Context, cfg watchConfig, agentNames map[string]s
 					Generation: c.NewGeneration,
 					UpdatedAt:  cfg.now().UTC().Format(time.RFC3339),
 				}
-				if err := saveWatchState(cfg.statePath, *cfg.state); err != nil {
+				if err := saveWatchStateForAccount(cfg.statePath, cfg.accountKey, *cfg.state); err != nil {
 					return err
 				}
 			}
@@ -659,7 +785,7 @@ func handleStreamRows(cfg watchConfig, agentNames map[string]string, rows grokbo
 
 	nextCur := advanceCursor(cur, exists && !genChanged, botName, rows.AgentID, rows.SessionID, rows.Generation, rows.Entries, rows.Deletes, cfg.now())
 	cfg.state.Cursors[key] = nextCur
-	return saveWatchState(cfg.statePath, *cfg.state)
+	return saveWatchStateForAccount(cfg.statePath, cfg.accountKey, *cfg.state)
 }
 
 func handleStreamCursorTooOld(ctx context.Context, cfg watchConfig, agentNames map[string]string, c grokbot.TranscriptWatchCursorTooOld) error {
@@ -679,7 +805,7 @@ func handleStreamCursorTooOld(ctx context.Context, cfg watchConfig, agentNames m
 
 	nextCur := advanceCursor(cur, exists && !genChanged, botName, c.AgentID, c.SessionID, page.Generation, page.Entries, nil, cfg.now())
 	cfg.state.Cursors[key] = nextCur
-	return saveWatchState(cfg.statePath, *cfg.state)
+	return saveWatchStateForAccount(cfg.statePath, cfg.accountKey, *cfg.state)
 }
 
 func emitWatchEvent(w io.Writer, jsonOut bool, botName, agentID, sessionID string, gen uint32, pub grokbot.PublicEntry) {

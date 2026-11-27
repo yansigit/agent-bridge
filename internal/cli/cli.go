@@ -22,7 +22,10 @@ import (
 type Options struct {
 	Backend        string
 	AuthPath       string
+	AccountsPath   string
+	Account        string
 	WatchStatePath string
+	WatchKey       string
 	RoomsPath      string
 	WatchInterval  time.Duration
 	StreamBackoff  time.Duration
@@ -60,11 +63,37 @@ func (o *Options) backend() string {
 	return connect.DefaultBackend
 }
 
+func (o *Options) accountsPath() (string, error) {
+	if p := strings.TrimSpace(o.AccountsPath); p != "" {
+		return p, nil
+	}
+	return auth.DefaultAccountsPath()
+}
+
+func (o *Options) resolveAccountAuthPath() (string, error) {
+	accPath, err := o.accountsPath()
+	if err != nil {
+		return "", err
+	}
+	return auth.ResolveAccountAuthFile(accPath, o.Account)
+}
+
 func (o *Options) client() (*grokbot.Client, error) {
 	if o.Client != nil {
 		return o.Client, nil
 	}
-	strat, err := auth.Auto()
+	var strat auth.Strategy
+	var err error
+	if strings.TrimSpace(o.Account) != "" {
+		var accPath string
+		accPath, err = o.accountsPath()
+		if err != nil {
+			return nil, err
+		}
+		strat, _, err = auth.StrategyForAccount(accPath, o.Account)
+	} else {
+		strat, err = auth.Auto()
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -76,50 +105,138 @@ func (o *Options) client() (*grokbot.Client, error) {
 	return grokbot.NewClient(rpc), nil
 }
 
+// extractGlobalAccountFlag extracts `--account <name>` / `--account=<name>` from args
+// while preserving `admin automations --account` when used as a boolean flag.
+func extractGlobalAccountFlag(args []string) (account string, hasAccount bool, rest []string, err error) {
+	rest = make([]string, 0, len(args))
+	var cmdTokens []string
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			rest = append(rest, args[i:]...)
+			break
+		}
+		isAdminAutomations := len(cmdTokens) >= 2 && cmdTokens[0] == "admin" && cmdTokens[1] == "automations"
+
+		if strings.HasPrefix(arg, "--account=") || strings.HasPrefix(arg, "-account=") {
+			_, val, _ := strings.Cut(arg, "=")
+			if isAdminAutomations && (val == "true" || val == "false") {
+				rest = append(rest, arg)
+				continue
+			}
+			if strings.TrimSpace(val) == "" {
+				return "", false, nil, fmt.Errorf("--account value must not be empty")
+			}
+			account = val
+			hasAccount = true
+			continue
+		}
+
+		if arg == "--account" || arg == "-account" {
+			if isAdminAutomations {
+				rest = append(rest, arg)
+				continue
+			}
+			if i+1 >= len(args) {
+				return "", false, nil, fmt.Errorf("flag needs an argument: %s", arg)
+			}
+			i++
+			val := args[i]
+			if strings.TrimSpace(val) == "" {
+				return "", false, nil, fmt.Errorf("--account value must not be empty")
+			}
+			account = val
+			hasAccount = true
+			continue
+		}
+
+		rest = append(rest, arg)
+		if arg == "" || arg[0] != '-' {
+			cmdTokens = append(cmdTokens, arg)
+		}
+	}
+	return account, hasAccount, rest, nil
+}
+
 // Run dispatches a CLI invocation and returns a process exit code.
 func Run(ctx context.Context, args []string, opts Options) int {
-	if len(args) == 0 {
+	account, hasAccount, rest, err := extractGlobalAccountFlag(args)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 2
+	}
+	if hasAccount {
+		opts.Account = account
+	}
+
+	if len(rest) == 0 {
 		printUsage(opts.stderr())
 		return 2
 	}
 
-	switch args[0] {
+	switch rest[0] {
 	case "-h", "--help", "help":
 		printUsage(opts.stdout())
 		return 0
 	case "login":
-		return runLogin(ctx, args[1:], opts)
+		return runLogin(ctx, rest[1:], opts)
+	}
+
+	if strings.TrimSpace(opts.Account) != "" && isKnownCommand(rest[0]) {
+		if _, err := opts.resolveAccountAuthPath(); err != nil {
+			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+			return 1
+		}
+	}
+
+	switch rest[0] {
+	case "accounts":
+		return runAccounts(rest[1:], opts)
 	case "bots":
-		return runBots(ctx, args[1:], opts)
+		return runBots(ctx, rest[1:], opts)
 	case "send":
-		return runSend(ctx, args[1:], opts)
+		return runSend(ctx, rest[1:], opts)
 	case "thread":
-		return runThread(ctx, args[1:], opts)
+		return runThread(ctx, rest[1:], opts)
 	case "watch":
-		return runWatch(ctx, args[1:], opts)
+		return runWatch(ctx, rest[1:], opts)
 	case "room":
-		return runRoom(ctx, args[1:], opts)
+		return runRoom(ctx, rest[1:], opts)
 	case "status":
-		return runStatus(ctx, args[1:], opts)
+		return runStatus(ctx, rest[1:], opts)
 	case "computers":
-		return runComputers(ctx, args[1:], opts)
+		return runComputers(ctx, rest[1:], opts)
 	case "sandbox":
-		return runSandbox(ctx, args[1:], opts)
+		return runSandbox(ctx, rest[1:], opts)
 	case "admin":
-		return runAdmin(ctx, args[1:], opts)
+		return runAdmin(ctx, rest[1:], opts)
 	case "store":
-		return runStore(ctx, args[1:], opts)
+		return runStore(ctx, rest[1:], opts)
 	default:
-		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", args[0])
+		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
 		return 2
 	}
 }
 
+func isKnownCommand(cmd string) bool {
+	switch cmd {
+	case "accounts", "bots", "send", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store":
+		return true
+	default:
+		return false
+	}
+}
+
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage: gbot-go <command> [flags] [args]")
+	fmt.Fprintln(w, "Usage: gbot-go [--account <name>] <command> [flags] [args]")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Global flags:")
+	fmt.Fprintln(w, "  --account <name>              Select named account from registry (main, grok2, ...)")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Commands:")
+	fmt.Fprintln(w, "  accounts                      List known named accounts and auth files")
 	fmt.Fprintln(w, "  login                         Sign in via Cursor PKCE browser flow")
 	fmt.Fprintln(w, "  bots                          List account bots (name + id)")
 	fmt.Fprintln(w, "  send <bot-name> <message>     Send a message to a bot (fire-and-forget)")
@@ -133,6 +250,43 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  store <subcommand>            List or push files in the sandbox object store (list, put)")
 }
 
+func runAccounts(args []string, opts Options) int {
+	fs := flag.NewFlagSet("accounts", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go accounts [--json]")
+		return 2
+	}
+
+	accountsPath, err := opts.accountsPath()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	entries, err := auth.ListAccounts(accountsPath)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), entries)
+		return 0
+	}
+
+	tw := tabwriter.NewWriter(opts.stdout(), 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "NAME\tAUTH_FILE\tEXISTS\tUSER_ID")
+	for _, e := range entries {
+		fmt.Fprintf(tw, "%s\t%s\t%t\t%s\n", e.Name, e.AuthFile, e.Exists, nonEmptyOrDash(e.UserID))
+	}
+	_ = tw.Flush()
+	return 0
+}
+
 func runLogin(ctx context.Context, args []string, opts Options) int {
 	fs := flag.NewFlagSet("login", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
@@ -144,7 +298,21 @@ func runLogin(ctx context.Context, args []string, opts Options) int {
 	}
 
 	targetPath := opts.AuthPath
-	if targetPath == "" {
+	accountName := strings.TrimSpace(opts.Account)
+	var accountsPath string
+	if accountName != "" {
+		var err error
+		accountsPath, err = opts.accountsPath()
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+			return 1
+		}
+		targetPath, err = auth.ResolveOrAllocateAccountAuthFile(accountsPath, accountName)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+			return 2
+		}
+	} else if targetPath == "" {
 		var err error
 		targetPath, err = auth.ConfigAuthPath()
 		if err != nil {
@@ -205,12 +373,22 @@ func runLogin(ctx context.Context, args []string, opts Options) int {
 		fmt.Fprintf(opts.stderr(), "save credentials failed: %v\n", err)
 		return 1
 	}
+	if accountName != "" {
+		if err := auth.RegisterAccount(accountsPath, accountName, targetPath); err != nil {
+			fmt.Fprintf(opts.stderr(), "save account registry failed: %v\n", err)
+			return 1
+		}
+	}
 
 	who := auth.JWTSubject(toks.AccessToken)
+	accountSuffix := ""
+	if accountName != "" {
+		accountSuffix = fmt.Sprintf(" (account %q)", accountName)
+	}
 	if who != "" {
-		fmt.Fprintf(opts.stderr(), "Signed in as %s. Credentials saved to %s\n", who, targetPath)
+		fmt.Fprintf(opts.stderr(), "Signed in as %s%s. Credentials saved to %s\n", who, accountSuffix, targetPath)
 	} else {
-		fmt.Fprintf(opts.stderr(), "Signed in. Credentials saved to %s\n", targetPath)
+		fmt.Fprintf(opts.stderr(), "Signed in%s. Credentials saved to %s\n", accountSuffix, targetPath)
 	}
 	if *printToken {
 		fmt.Fprintln(opts.stdout(), toks.AccessToken)

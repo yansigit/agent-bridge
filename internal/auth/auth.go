@@ -527,17 +527,14 @@ func WaitForTokens(ctx context.Context, loginID, verifier string, timeout, inter
 	}
 }
 
-// SaveTokens atomically writes tokens to path with file mode 0600.
-func SaveTokens(path string, toks Tokens) error {
-	toks.AccessToken = strings.TrimSpace(toks.AccessToken)
-	toks.RefreshToken = strings.TrimSpace(toks.RefreshToken)
-
+// WriteAtomicJSON0600 marshals v as indented JSON and atomically writes it to path with mode 0600.
+func WriteAtomicJSON0600(path string, v any) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create auth directory %s: %w", dir, err)
+		return fmt.Errorf("create directory %s: %w", dir, err)
 	}
 
-	raw, err := json.MarshalIndent(toks, "", "  ")
+	raw, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -545,14 +542,21 @@ func SaveTokens(path string, toks Tokens) error {
 
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return fmt.Errorf("write temp auth file: %w", err)
+		return fmt.Errorf("write temp file: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
-		return fmt.Errorf("rename auth file: %w", err)
+		return fmt.Errorf("rename file: %w", err)
 	}
 	if err := os.Chmod(path, 0o600); err != nil {
-		return fmt.Errorf("chmod 0600 auth file: %w", err)
+		return fmt.Errorf("chmod 0600 %s: %w", path, err)
 	}
 	return nil
+}
+
+// SaveTokens atomically writes tokens to path with file mode 0600.
+func SaveTokens(path string, toks Tokens) error {
+	toks.AccessToken = strings.TrimSpace(toks.AccessToken)
+	toks.RefreshToken = strings.TrimSpace(toks.RefreshToken)
+	return WriteAtomicJSON0600(path, toks)
 }

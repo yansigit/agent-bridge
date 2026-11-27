@@ -20,9 +20,9 @@ go test ./...
 go build ./...
 ```
 
-## Authentication
+## Authentication & Multi-Account Support
 
-Credentials are resolved in the following order:
+Credentials are resolved in the following order when `--account` is **not** passed:
 
 1. `~/.config/grokbot-go/cursor-auth.json` (or `$GROKBOT_AUTH_FILE` if set), written with mode `0600` by `gbot-go login`.
 2. Cursor host credential files (first valid non-expired token wins):
@@ -33,9 +33,36 @@ Credentials are resolved in the following order:
 
 Optional environment variables:
 
-- `GROKBOT_AUTH_FILE`: override the saved PKCE credential path.
+- `GROKBOT_AUTH_FILE`: override the saved PKCE credential path when `--account` is omitted.
 - `GROKBOT_BACKEND`: override the backend URL (default `https://api2.cursor.sh`).
 - `GROKBOT_TOKEN`: raw access JWT fallback.
+
+### Named Accounts (`accounts`, `--account`, `login --account`)
+
+Named accounts are registered in `~/.config/grokbot-go/accounts.json` (JSON map of `<name> -> <auth-file-path>`, mode `0600`). Even before `accounts.json` exists, two accounts are predefined:
+
+- `main`: `~/.config/grokbot-go/cursor-auth.json`
+- `grok2`: `~/.config/grokbot-go/cursor-auth-grok2.json`
+
+Pass `--account <name>` globally (before or after the command) on any command (`bots`, `send`, `thread`, `watch`, `status`, `computers`, `sandbox`, `room *`, `admin *`, `store *`, `accounts`) to scope that invocation exclusively to the named account's auth file (without falling back to host files or `$GROKBOT_TOKEN`). Passing an unknown account name fails with a list of known account names.
+
+Note: For `admin automations`, bare `--account` remains the boolean flag for `ListGrokBotAccountAutomations`; pass `--account <name>` before `admin` / `automations` (e.g. `gbot-go --account grok2 admin automations --account`) or use `--account=<name>` to select a named account.
+
+```bash
+# List known accounts (name, auth file path, exists, signed-in user id; never prints tokens)
+gbot-go accounts
+gbot-go accounts --json
+
+# Run commands against the second account
+gbot-go --account grok2 bots
+gbot-go send --account grok2 my-bot "hello"
+gbot-go watch --account grok2 --once
+
+# Add and sign into a third account (creates ~/.config/grokbot-go/cursor-auth-work.json
+# and registers "work" in ~/.config/grokbot-go/accounts.json)
+gbot-go login --account work
+gbot-go bots --account work
+```
 
 ## Usage
 
@@ -122,7 +149,8 @@ gbot-go store put my-bot ./local.txt work/remote.txt
 #### Cursor State & Design
 
 - **State file**: `~/.config/grokbot-go/watch-state.json` (written atomically with mode `0600` in a `0700` directory).
-- **Keying**: Cursors are keyed per `(agent_id, session_id)` (`"<agent_id>::<session_id>"`).
+- **Per-account isolation & migration**: Version 2 stores cursors partitioned per account under `accounts.<name>.cursors` (`main` by default, `<name>` when `--account <name>` is passed, or the matching/hashed `GROKBOT_AUTH_FILE` key when `--account` is omitted). Existing version 1 `watch-state.json` files without an `accounts` dimension are automatically migrated on load into `accounts.main.cursors`, preserving all cursors so `main` never re-emits history.
+- **Keying**: Within each account, cursors are keyed per `(agent_id, session_id)` (`"<agent_id>::<session_id>"`).
 - **Cursor identity**: Shares one cursor state across polling and `--stream` sessions so switching modes does not double-emit. Uses `(generation, last_seq)` for transcript deduplication plus `after_updated_seq` (`GrokBotTranscriptCursor.after_updated_seq`) for `WatchGrokBotTranscripts` resume requests. In polling mode, `FetchTranscriptSince` pages backwards via `before_seq` (page size `100`) if more than 100 entries arrive between polls. `last_entry_id` and `last_ts_ms` are also recorded for diagnostics. If `generation` changes, `seq` resets are treated as a new stream rather than suppressed. For entries without a sequence number (`seq == 0`), `watch` falls back to `entry_id` or a SHA-256 content fingerprint tracked in a bounded `recent_keys` window.
 
 ### `room` Command

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"gbot-go/internal/auth"
 	"gbot-go/internal/grokbot"
 )
 
@@ -60,28 +61,7 @@ func saveRoomsMap(path string, m map[string]string) error {
 }
 
 func writeAtomicJSON0600(path string, v any) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create directory %s: %w", dir, err)
-	}
-	raw, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	raw = append(raw, '\n')
-
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return fmt.Errorf("write temp file: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("rename file: %w", err)
-	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		return fmt.Errorf("chmod 0600 %s: %w", path, err)
-	}
-	return nil
+	return auth.WriteAtomicJSON0600(path, v)
 }
 
 type stringSliceFlag []string
