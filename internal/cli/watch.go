@@ -11,19 +11,24 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gbot-go/internal/grokbot"
 )
 
 const (
-	defaultWatchIntervalSec = 30
-	maxWatchHumanRunes      = 200
-	maxWatchRecentKeys      = 200
-	watchPageSize           = 100
-	watchMaxPages           = 20
+	defaultWatchIntervalSec   = 30
+	defaultStreamBackoff      = 1 * time.Second
+	maxStreamBackoff          = 15 * time.Second
+	maxWatchHumanRunes        = 200
+	maxWatchRecentKeys        = 200
+	watchPageSize             = 100
+	watchMaxPages             = 20
+	watchInlineBodyMaxBytes   = 65536
 )
 
 // WatchState persists per-(bot, session) cursors across watch runs.
@@ -34,15 +39,16 @@ type WatchState struct {
 
 // WatchCursor tracks the last seen transcript position for one bot session.
 type WatchCursor struct {
-	BotName     string   `json:"bot_name,omitempty"`
-	AgentID     string   `json:"agent_id"`
-	SessionID   string   `json:"session_id"`
-	Generation  uint32   `json:"generation"`
-	LastSeq     uint64   `json:"last_seq"`
-	LastEntryID string   `json:"last_entry_id,omitempty"`
-	LastTsMs    int64    `json:"last_ts_ms,omitempty"`
-	RecentKeys  []string `json:"recent_keys,omitempty"`
-	UpdatedAt   string   `json:"updated_at,omitempty"`
+	BotName         string   `json:"bot_name,omitempty"`
+	AgentID         string   `json:"agent_id"`
+	SessionID       string   `json:"session_id"`
+	Generation      uint32   `json:"generation"`
+	LastSeq         uint64   `json:"last_seq"`
+	AfterUpdatedSeq uint64   `json:"after_updated_seq,omitempty"`
+	LastEntryID     string   `json:"last_entry_id,omitempty"`
+	LastTsMs        int64    `json:"last_ts_ms,omitempty"`
+	RecentKeys      []string `json:"recent_keys,omitempty"`
+	UpdatedAt       string   `json:"updated_at,omitempty"`
 }
 
 // WatchEvent is the JSONL line emitted by `gbot-go watch --json`.
@@ -107,30 +113,7 @@ func saveWatchState(path string, st WatchState) error {
 	if st.Cursors == nil {
 		st.Cursors = make(map[string]WatchCursor)
 	}
-
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create watch state directory %s: %w", dir, err)
-	}
-
-	raw, err := json.MarshalIndent(st, "", "  ")
-	if err != nil {
-		return err
-	}
-	raw = append(raw, '\n')
-
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
-		return fmt.Errorf("write temp watch state: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("rename watch state: %w", err)
-	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		return fmt.Errorf("chmod 0600 watch state: %w", err)
-	}
-	return nil
+	return writeAtomicJSON0600(path, st)
 }
 
 func runWatch(ctx context.Context, args []string, opts Options) int {
@@ -138,7 +121,8 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 	fs.SetOutput(opts.stderr())
 	botFlag := fs.String("bot", "", "Bot name or ID to watch (default: all bots)")
 	intervalSec := fs.Int("interval", defaultWatchIntervalSec, "Polling interval in seconds")
-	once := fs.Bool("once", false, "Poll once and exit")
+	once := fs.Bool("once", false, "Poll once (or read one stream) and exit")
+	streamMode := fs.Bool("stream", false, "Use WatchGrokBotTranscripts server-streaming RPC")
 	jsonOut := fs.Bool("json", false, "Emit one JSON object per line")
 	fromStart := fs.Bool("from-start", false, "Emit existing history on first run for a bot")
 	includeTeam := fs.Bool("include-team", false, "Include team bots when --bot is not specified")
@@ -147,10 +131,10 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintln(opts.stderr(), "usage: gbot-go watch [--bot <name>] [--interval <seconds>] [--once] [--json] [--from-start]")
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go watch [--stream] [--bot <name>] [--interval <seconds>] [--once] [--json] [--from-start]")
 		return 2
 	}
-	if *intervalSec <= 0 && opts.WatchInterval <= 0 {
+	if !*streamMode && *intervalSec <= 0 && opts.WatchInterval <= 0 {
 		fmt.Fprintln(opts.stderr(), "error: --interval must be >= 1")
 		return 2
 	}
@@ -212,6 +196,10 @@ func runWatch(ctx context.Context, args []string, opts Options) int {
 		stdout:      opts.stdout(),
 		stderr:      opts.stderr(),
 		now:         nowFn,
+	}
+
+	if *streamMode {
+		return runStreamWatch(ctx, cfg, *once, opts.StreamBackoff)
 	}
 
 	for {
@@ -282,8 +270,15 @@ func pollWatchOnce(ctx context.Context, cfg watchConfig) error {
 	return errors.Join(errs...)
 }
 
+func ensureAgentWatchSession(ctx context.Context, client *grokbot.Client, agent grokbot.Agent) (string, error) {
+	if agent.Kind == "ROOM" {
+		return client.EnsureRoomSession(ctx, agent.AgentID, agent.ViewerSessionID)
+	}
+	return client.EnsureSession(ctx, agent.AgentID)
+}
+
 func pollAgentWatch(ctx context.Context, cfg watchConfig, agent grokbot.Agent) error {
-	sessionID, err := cfg.client.EnsureSession(ctx, agent.AgentID)
+	sessionID, err := ensureAgentWatchSession(ctx, cfg.client, agent)
 	if err != nil {
 		return err
 	}
@@ -298,7 +293,7 @@ func pollAgentWatch(ctx context.Context, cfg watchConfig, agent grokbot.Agent) e
 		if err != nil {
 			return err
 		}
-		nextCur := buildCursor(botName, agent.AgentID, sessionID, page.Generation, page.Entries, nil, cfg.now())
+		nextCur := advanceCursor(WatchCursor{}, false, botName, agent.AgentID, sessionID, page.Generation, page.Entries, nil, cfg.now())
 		cfg.state.Cursors[key] = nextCur
 		return saveWatchState(cfg.statePath, *cfg.state)
 	}
@@ -316,22 +311,34 @@ func pollAgentWatch(ctx context.Context, cfg watchConfig, agent grokbot.Agent) e
 	}
 
 	genChanged := exists && page.Generation != cur.Generation
+	newEntries := filterUnseenEntries(cur, exists, genChanged, page.Entries)
+	emitFilteredWatchEntries(cfg, botName, agent.AgentID, sessionID, page.Generation, newEntries)
+
+	if !exists || len(newEntries) > 0 || genChanged || cur.BotName != botName {
+		nextCur := advanceCursor(cur, exists && !genChanged, botName, agent.AgentID, sessionID, page.Generation, page.Entries, nil, cfg.now())
+		cfg.state.Cursors[key] = nextCur
+		return saveWatchState(cfg.statePath, *cfg.state)
+	}
+	return nil
+}
+
+func filterUnseenEntries(cur WatchCursor, exists, genChanged bool, entries []grokbot.TranscriptEntry) []grokbot.TranscriptEntry {
 	recentSet := make(map[string]struct{}, len(cur.RecentKeys))
-	if !genChanged {
+	if exists && !genChanged {
 		for _, k := range cur.RecentKeys {
 			recentSet[k] = struct{}{}
 		}
 	}
 
-	var newEntries []grokbot.TranscriptEntry
-	for _, e := range page.Entries {
+	var out []grokbot.TranscriptEntry
+	for _, e := range entries {
 		if !exists || genChanged {
-			newEntries = append(newEntries, e)
+			out = append(out, e)
 			continue
 		}
 		if e.Seq > 0 {
 			if e.Seq > cur.LastSeq {
-				newEntries = append(newEntries, e)
+				out = append(out, e)
 			}
 			continue
 		}
@@ -339,36 +346,340 @@ func pollAgentWatch(ctx context.Context, cfg watchConfig, agent grokbot.Agent) e
 		if cur.LastSeq == 0 {
 			fp := entryFingerprint(e)
 			if _, seen := recentSet[fp]; !seen {
-				newEntries = append(newEntries, e)
+				out = append(out, e)
 			}
 		}
 	}
+	return out
+}
 
-	for _, raw := range newEntries {
+func emitFilteredWatchEntries(cfg watchConfig, botName, agentID, sessionID string, gen uint32, entries []grokbot.TranscriptEntry) {
+	for _, raw := range entries {
 		pub := grokbot.ExtractPublicEntry(raw)
 		if !cfg.showAll && strings.TrimSpace(pub.Text) == "" {
 			continue
 		}
-		emitWatchEvent(cfg.stdout, cfg.jsonOut, botName, agent.AgentID, sessionID, page.Generation, pub)
+		emitWatchEvent(cfg.stdout, cfg.jsonOut, botName, agentID, sessionID, gen, pub)
+	}
+}
+
+func advanceCursor(prev WatchCursor, keepPrior bool, botName, agentID, sessionID string, gen uint32, entries []grokbot.TranscriptEntry, deletes []grokbot.TranscriptEntryDelete, now time.Time) WatchCursor {
+	cur := WatchCursor{
+		BotName:    botName,
+		AgentID:    agentID,
+		SessionID:  sessionID,
+		Generation: gen,
+		UpdatedAt:  now.UTC().Format(time.RFC3339),
+	}
+	if keepPrior {
+		cur.LastSeq = prev.LastSeq
+		cur.AfterUpdatedSeq = prev.AfterUpdatedSeq
+		cur.LastEntryID = prev.LastEntryID
+		cur.LastTsMs = prev.LastTsMs
+		cur.RecentKeys = append([]string(nil), prev.RecentKeys...)
 	}
 
-	if !exists || len(newEntries) > 0 || genChanged || cur.BotName != botName {
-		var priorRecent []string
-		if !genChanged {
-			priorRecent = cur.RecentKeys
-		}
-		nextCur := buildCursor(botName, agent.AgentID, sessionID, page.Generation, page.Entries, priorRecent, cfg.now())
-		// Preserve previous cursor fields if the server returned an empty page on a subsequent poll.
-		if len(page.Entries) == 0 && exists && !genChanged {
-			nextCur.LastSeq = cur.LastSeq
-			nextCur.LastEntryID = cur.LastEntryID
-			nextCur.LastTsMs = cur.LastTsMs
-			nextCur.RecentKeys = cur.RecentKeys
-		}
-		cfg.state.Cursors[key] = nextCur
-		return saveWatchState(cfg.statePath, *cfg.state)
+	recentSeen := make(map[string]struct{}, len(cur.RecentKeys))
+	for _, k := range cur.RecentKeys {
+		recentSeen[k] = struct{}{}
 	}
-	return nil
+
+	for _, e := range entries {
+		if e.Seq >= cur.LastSeq {
+			cur.LastSeq = e.Seq
+			if e.EntryID != "" {
+				cur.LastEntryID = e.EntryID
+			}
+			pub := grokbot.ExtractPublicEntry(e)
+			if pub.TsMs > 0 {
+				cur.LastTsMs = pub.TsMs
+			}
+		}
+		if e.UpdatedSeq > cur.AfterUpdatedSeq {
+			cur.AfterUpdatedSeq = e.UpdatedSeq
+		}
+		if e.Seq == 0 {
+			fp := entryFingerprint(e)
+			if _, ok := recentSeen[fp]; !ok {
+				recentSeen[fp] = struct{}{}
+				cur.RecentKeys = append(cur.RecentKeys, fp)
+			}
+		}
+	}
+	for _, d := range deletes {
+		if d.UpdatedSeq > cur.AfterUpdatedSeq {
+			cur.AfterUpdatedSeq = d.UpdatedSeq
+		}
+	}
+
+	if len(cur.RecentKeys) > maxWatchRecentKeys {
+		cur.RecentKeys = cur.RecentKeys[len(cur.RecentKeys)-maxWatchRecentKeys:]
+	}
+	return cur
+}
+
+func runStreamWatch(ctx context.Context, cfg watchConfig, once bool, baseBackoff time.Duration) int {
+	agentNames := make(map[string]string)
+	for _, c := range cfg.state.Cursors {
+		if c.AgentID != "" && strings.TrimSpace(c.BotName) != "" {
+			agentNames[c.AgentID] = c.BotName
+		}
+	}
+	if cfg.fixedAgent != nil {
+		agentNames[cfg.fixedAgent.AgentID] = agentDisplayName(*cfg.fixedAgent)
+	} else if agents, err := cfg.client.ListAgents(ctx, cfg.includeTeam); err == nil {
+		for _, a := range agents {
+			agentNames[a.AgentID] = agentDisplayName(a)
+		}
+	} else if ctx.Err() != nil {
+		return 0
+	} else {
+		fmt.Fprintf(cfg.stderr, "watch: list bots: %v\n", err)
+	}
+
+	initBackoff := baseBackoff
+	if initBackoff <= 0 {
+		initBackoff = defaultStreamBackoff
+	}
+	maxBackoff := maxStreamBackoff
+	if initBackoff > maxBackoff {
+		maxBackoff = initBackoff
+	}
+	backoff := initBackoff
+
+	for {
+		if ctx.Err() != nil {
+			return 0
+		}
+		receivedData, err := runStreamOnce(ctx, cfg, agentNames, once)
+		if ctx.Err() != nil {
+			return 0
+		}
+		if once {
+			if err != nil {
+				fmt.Fprintf(cfg.stderr, "watch: %v\n", err)
+				return 1
+			}
+			return 0
+		}
+		if err != nil {
+			fmt.Fprintf(cfg.stderr, "watch: stream error: %v\n", err)
+		}
+		if receivedData {
+			backoff = initBackoff
+		}
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return 0
+		case <-timer.C:
+		}
+		if !receivedData {
+			backoff *= 2
+			if backoff > maxBackoff {
+				backoff = maxBackoff
+			}
+		}
+	}
+}
+
+func runStreamOnce(ctx context.Context, cfg watchConfig, agentNames map[string]string, once bool) (bool, error) {
+	req := buildWatchStreamRequest(cfg)
+	streamCtx, streamCancel := context.WithCancel(ctx)
+	defer streamCancel()
+
+	var mu sync.Mutex
+	var lifetimeTimer *time.Timer
+	var lifetimeExpired bool
+	defer func() {
+		mu.Lock()
+		if lifetimeTimer != nil {
+			lifetimeTimer.Stop()
+		}
+		mu.Unlock()
+	}()
+
+	receivedData := false
+	err := cfg.client.WatchTranscripts(streamCtx, req, func(frame grokbot.TranscriptWatchFrame) error {
+		switch frame.Kind {
+		case "connected":
+			if !once && frame.Connected != nil && frame.Connected.AbsoluteLifetimeMs > 0 {
+				d := streamLifetimeTimeout(frame.Connected.AbsoluteLifetimeMs)
+				mu.Lock()
+				if lifetimeTimer != nil {
+					lifetimeTimer.Stop()
+				}
+				lifetimeTimer = time.AfterFunc(d, func() {
+					mu.Lock()
+					lifetimeExpired = true
+					mu.Unlock()
+					streamCancel()
+				})
+				mu.Unlock()
+			}
+		case "heartbeat":
+			return nil
+		case "roster_changed":
+			if frame.RosterChanged != nil && frame.RosterChanged.Agent != nil {
+				a := *frame.RosterChanged.Agent
+				if a.AgentID != "" {
+					agentNames[a.AgentID] = agentDisplayName(a)
+				}
+			}
+		case "turn_failed":
+			if frame.TurnFailed != nil {
+				tf := frame.TurnFailed
+				if cfg.fixedAgent != nil && tf.AgentID != cfg.fixedAgent.AgentID {
+					return nil
+				}
+				botName := streamBotName(agentNames, cfg.state, tf.AgentID)
+				fmt.Fprintf(cfg.stderr, "watch [%s]: turn failed [%s]: %s\n", botName, tf.Code, tf.Summary)
+			}
+		case "cleared":
+			if frame.Cleared != nil {
+				c := *frame.Cleared
+				if cfg.fixedAgent != nil && c.AgentID != cfg.fixedAgent.AgentID {
+					return nil
+				}
+				receivedData = true
+				botName := streamBotName(agentNames, cfg.state, c.AgentID)
+				key := cursorKey(c.AgentID, c.SessionID)
+				cfg.state.Cursors[key] = WatchCursor{
+					BotName:    botName,
+					AgentID:    c.AgentID,
+					SessionID:  c.SessionID,
+					Generation: c.NewGeneration,
+					UpdatedAt:  cfg.now().UTC().Format(time.RFC3339),
+				}
+				if err := saveWatchState(cfg.statePath, *cfg.state); err != nil {
+					return err
+				}
+			}
+		case "cursor_too_old":
+			if frame.CursorTooOld != nil {
+				c := *frame.CursorTooOld
+				if cfg.fixedAgent != nil && c.AgentID != cfg.fixedAgent.AgentID {
+					return nil
+				}
+				receivedData = true
+				if err := handleStreamCursorTooOld(streamCtx, cfg, agentNames, c); err != nil {
+					return err
+				}
+			}
+		case "rows":
+			if frame.Rows != nil {
+				r := *frame.Rows
+				if cfg.fixedAgent != nil && r.AgentID != cfg.fixedAgent.AgentID {
+					return nil
+				}
+				receivedData = true
+				if err := handleStreamRows(cfg, agentNames, r); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	mu.Lock()
+	expired := lifetimeExpired
+	mu.Unlock()
+	if expired && ctx.Err() == nil {
+		return receivedData, nil
+	}
+	return receivedData, err
+}
+
+func buildWatchStreamRequest(cfg watchConfig) grokbot.WatchTranscriptsRequest {
+	includeUnlisted := cfg.includeTeam || cfg.fixedAgent != nil
+	req := grokbot.WatchTranscriptsRequest{
+		IncludeUnlistedAgents: &includeUnlisted,
+		InlineBodyMaxBytes:    watchInlineBodyMaxBytes,
+	}
+	keys := make([]string, 0, len(cfg.state.Cursors))
+	for k, c := range cfg.state.Cursors {
+		if cfg.fixedAgent != nil && c.AgentID != cfg.fixedAgent.AgentID {
+			continue
+		}
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		c := cfg.state.Cursors[k]
+		req.Cursors = append(req.Cursors, grokbot.TranscriptCursor{
+			AgentID:         c.AgentID,
+			Generation:      c.Generation,
+			AfterUpdatedSeq: c.AfterUpdatedSeq,
+			SessionID:       c.SessionID,
+		})
+	}
+	return req
+}
+
+func streamLifetimeTimeout(lifetimeMs int64) time.Duration {
+	slackMs := lifetimeMs / 10
+	if slackMs < 500 {
+		slackMs = 500
+	}
+	if slackMs > 5000 {
+		slackMs = 5000
+	}
+	effectiveMs := lifetimeMs - slackMs
+	if effectiveMs < 1000 {
+		effectiveMs = 1000
+	}
+	return time.Duration(effectiveMs) * time.Millisecond
+}
+
+func streamBotName(agentNames map[string]string, state *WatchState, agentID string) string {
+	if name := strings.TrimSpace(agentNames[agentID]); name != "" {
+		return name
+	}
+	if state != nil {
+		for _, c := range state.Cursors {
+			if c.AgentID == agentID && strings.TrimSpace(c.BotName) != "" {
+				return c.BotName
+			}
+		}
+	}
+	return agentID
+}
+
+func handleStreamRows(cfg watchConfig, agentNames map[string]string, rows grokbot.TranscriptWatchRows) error {
+	key := cursorKey(rows.AgentID, rows.SessionID)
+	cur, exists := cfg.state.Cursors[key]
+	botName := streamBotName(agentNames, cfg.state, rows.AgentID)
+	genChanged := exists && rows.Generation != cur.Generation
+
+	suppressEmit := !exists && !cfg.fromStart && rows.Replay
+	if !suppressEmit {
+		newEntries := filterUnseenEntries(cur, exists, genChanged, rows.Entries)
+		emitFilteredWatchEntries(cfg, botName, rows.AgentID, rows.SessionID, rows.Generation, newEntries)
+	}
+
+	nextCur := advanceCursor(cur, exists && !genChanged, botName, rows.AgentID, rows.SessionID, rows.Generation, rows.Entries, rows.Deletes, cfg.now())
+	cfg.state.Cursors[key] = nextCur
+	return saveWatchState(cfg.statePath, *cfg.state)
+}
+
+func handleStreamCursorTooOld(ctx context.Context, cfg watchConfig, agentNames map[string]string, c grokbot.TranscriptWatchCursorTooOld) error {
+	page, err := cfg.client.ListTranscriptEntries(ctx, c.AgentID, c.SessionID, watchPageSize, nil)
+	if err != nil {
+		return err
+	}
+	key := cursorKey(c.AgentID, c.SessionID)
+	cur, exists := cfg.state.Cursors[key]
+	botName := streamBotName(agentNames, cfg.state, c.AgentID)
+	genChanged := exists && page.Generation != cur.Generation
+
+	if exists || cfg.fromStart {
+		newEntries := filterUnseenEntries(cur, exists, genChanged, page.Entries)
+		emitFilteredWatchEntries(cfg, botName, c.AgentID, c.SessionID, page.Generation, newEntries)
+	}
+
+	nextCur := advanceCursor(cur, exists && !genChanged, botName, c.AgentID, c.SessionID, page.Generation, page.Entries, nil, cfg.now())
+	cfg.state.Cursors[key] = nextCur
+	return saveWatchState(cfg.statePath, *cfg.state)
 }
 
 func emitWatchEvent(w io.Writer, jsonOut bool, botName, agentID, sessionID string, gen uint32, pub grokbot.PublicEntry) {
@@ -393,48 +704,6 @@ func emitWatchEvent(w io.Writer, jsonOut bool, botName, agentID, sessionID strin
 		return
 	}
 	fmt.Fprintf(w, "[%s] [%s] %s\n", botName, sender, formatWatchLineText(pub.Text, maxWatchHumanRunes))
-}
-
-func buildCursor(botName, agentID, sessionID string, gen uint32, entries []grokbot.TranscriptEntry, priorRecent []string, now time.Time) WatchCursor {
-	cur := WatchCursor{
-		BotName:    botName,
-		AgentID:    agentID,
-		SessionID:  sessionID,
-		Generation: gen,
-		UpdatedAt:  now.UTC().Format(time.RFC3339),
-	}
-
-	recent := append([]string(nil), priorRecent...)
-	recentSeen := make(map[string]struct{}, len(recent))
-	for _, k := range recent {
-		recentSeen[k] = struct{}{}
-	}
-
-	for _, e := range entries {
-		if e.Seq >= cur.LastSeq {
-			cur.LastSeq = e.Seq
-			if e.EntryID != "" {
-				cur.LastEntryID = e.EntryID
-			}
-			pub := grokbot.ExtractPublicEntry(e)
-			if pub.TsMs > 0 {
-				cur.LastTsMs = pub.TsMs
-			}
-		}
-		if e.Seq == 0 {
-			fp := entryFingerprint(e)
-			if _, ok := recentSeen[fp]; !ok {
-				recentSeen[fp] = struct{}{}
-				recent = append(recent, fp)
-			}
-		}
-	}
-
-	if len(recent) > maxWatchRecentKeys {
-		recent = recent[len(recent)-maxWatchRecentKeys:]
-	}
-	cur.RecentKeys = recent
-	return cur
 }
 
 func entryFingerprint(e grokbot.TranscriptEntry) string {

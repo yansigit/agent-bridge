@@ -99,6 +99,25 @@ func (d *FrameDecoder) Feed(chunk []byte) []Frame {
 	return out
 }
 
+// Buffered returns the number of incomplete bytes currently buffered.
+func (d *FrameDecoder) Buffered() int {
+	return len(d.buf)
+}
+
+// StreamError represents an error returned in a Connect streaming trailer frame.
+type StreamError struct {
+	RPC     string
+	Code    string
+	Message string
+}
+
+func (e *StreamError) Error() string {
+	if e.Code != "" {
+		return fmt.Sprintf("%s trailer error [%s]: %s", e.RPC, e.Code, e.Message)
+	}
+	return fmt.Sprintf("%s trailer error: %s", e.RPC, e.Message)
+}
+
 // Client is a Connect-RPC HTTP client speaking protobuf over POST.
 type Client struct {
 	BaseURL       string
@@ -206,6 +225,130 @@ func (c *Client) Unary(ctx context.Context, service, method string, reqBody []by
 		return nil, rpcErr
 	}
 	return nil, lastErr
+}
+
+// ServerStream calls a server-streaming Connect-RPC method, invoking onFrame
+// for each decoded protobuf response frame until the stream ends or ctx is canceled.
+func (c *Client) ServerStream(ctx context.Context, service, method string, reqBody []byte, onFrame func([]byte) error) error {
+	if c.Auth == nil {
+		return &auth.ErrAuth{Msg: "client has no auth strategy"}
+	}
+	rpc := service + "/" + method
+	endpoint := strings.TrimRight(c.BaseURL, "/") + "/" + rpc
+	baseHTTP := c.HTTP
+	if baseHTTP == nil {
+		baseHTTP = &http.Client{}
+	}
+	// Streaming calls are bounded by ctx rather than a fixed whole-body Client.Timeout.
+	streamHTTP := *baseHTTP
+	streamHTTP.Timeout = 0
+
+	framedReq := EncodeFrame(reqBody, 0)
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		tok, err := c.Auth.Token(ctx)
+		if err != nil {
+			return err
+		}
+		reqID, err := auth.NewUUIDv4()
+		if err != nil {
+			reqID = fmt.Sprintf("req-%d", time.Now().UnixNano())
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(framedReq))
+		if err != nil {
+			return fmt.Errorf("%s: build request: %w", rpc, err)
+		}
+		c.setHeaders(req.Header, tok, true, reqID)
+
+		resp, err := streamHTTP.Do(req)
+		if err != nil {
+			return fmt.Errorf("%s: %w", rpc, err)
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			body, readErr := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			if readErr != nil {
+				return fmt.Errorf("%s: read error response: %w", rpc, readErr)
+			}
+			rpcErr := parseRPCError(rpc, resp.StatusCode, body)
+			lastErr = rpcErr
+			if IsUnauthorized(rpcErr) && attempt == 0 {
+				if onErr := c.Auth.OnUnauthorized(ctx); onErr != nil {
+					return rpcErr
+				}
+				continue
+			}
+			return rpcErr
+		}
+
+		err = readConnectStream(ctx, rpc, resp.Body, onFrame)
+		resp.Body.Close()
+		return err
+	}
+	return lastErr
+}
+
+func readConnectStream(ctx context.Context, rpc string, body io.Reader, onFrame func([]byte) error) error {
+	var dec FrameDecoder
+	buf := make([]byte, 32*1024)
+	for {
+		n, readErr := body.Read(buf)
+		if n > 0 {
+			for _, f := range dec.Feed(buf[:n]) {
+				if f.Flags&FlagTrailer != 0 {
+					return parseStreamTrailer(rpc, f.Payload)
+				}
+				if f.Flags != 0 {
+					return fmt.Errorf("%s: unsupported stream frame flags 0x%02x", rpc, f.Flags)
+				}
+				if onFrame != nil {
+					if err := onFrame(f.Payload); err != nil {
+						return err
+					}
+				}
+			}
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) {
+				if dec.Buffered() > 0 {
+					return fmt.Errorf("%s: truncated stream frame (%d trailing bytes): %w", rpc, dec.Buffered(), io.ErrUnexpectedEOF)
+				}
+				return nil
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("%s: read stream: %w", rpc, readErr)
+		}
+	}
+}
+
+func parseStreamTrailer(rpc string, payload []byte) error {
+	trimmed := bytes.TrimSpace(payload)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	var trailer map[string]any
+	if err := json.Unmarshal(trimmed, &trailer); err != nil {
+		return fmt.Errorf("%s: invalid stream trailer JSON: %w", rpc, err)
+	}
+	errVal, hasErr := trailer["error"]
+	if !hasErr || errVal == nil {
+		return nil
+	}
+	if errObj, ok := errVal.(map[string]any); ok {
+		code, _ := errObj["code"].(string)
+		msg, _ := errObj["message"].(string)
+		if msg == "" {
+			msg, _ = errObj["msg"].(string)
+		}
+		if msg == "" {
+			msg = string(trimmed)
+		}
+		return &StreamError{RPC: rpc, Code: code, Message: msg}
+	}
+	return &StreamError{RPC: rpc, Message: fmt.Sprint(errVal)}
 }
 
 func parseRPCError(rpc string, status int, body []byte) *RPCError {

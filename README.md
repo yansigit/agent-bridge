@@ -2,7 +2,7 @@
 
 Go CLI client for **Grok Bot** cloud agents (`https://api2.cursor.sh`), porting the messaging core wire protocol from `grokbot-client` (`0.51.0` schema) and `grokbot-mcp` using only the Go standard library.
 
-`gbot-go` provides direct 1:1 messaging (`send`, `thread`) and durable inbound polling (`watch`), allowing it to replace the legacy Cloudflare-Worker mailbox for 1:1 bot communication and wakeups (shared multi-party rooms remain outside this CLI's scope).
+`gbot-go` provides direct 1:1 messaging (`send`, `thread`), shared rooms (`room create`, `room list`, `room send`, `room thread`), durable inbound watching via polling or Connect server streaming (`watch`, `watch --stream`), and management/store inspection (`admin`, `store`).
 
 ## Build
 
@@ -56,61 +56,115 @@ gbot-go send --message-id <uuid> my-bot "retry same message"
 gbot-go thread my-bot
 gbot-go thread --limit 20 --all my-bot
 
-# 5. Poll for new messages (one-shot or continuous loop with durable cursor)
+# 5. Watch for new messages (polling or Connect server streaming with durable cursor)
 gbot-go watch --once
 gbot-go watch --bot my-bot --interval 15 --json
 gbot-go watch --bot my-bot --from-start --once
+gbot-go watch --stream --bot my-bot
+gbot-go watch --stream --once --json
 
-# 6. Check delivery status of a sent message
+# 6. Shared rooms (create, list, send, thread)
+gbot-go room create standup --member bot-a --member bot-b
+gbot-go room list
+gbot-go room send standup "status update?"
+gbot-go room thread standup
+
+# 7. Check delivery status of a sent message
 gbot-go status <message-id>
 gbot-go status --bot my-bot --json <message-id>
 
-# 7. List user computers registered on the account
+# 8. List user computers registered on the account
 gbot-go computers
 gbot-go computers --json
 
-# 8. Inspect read-only sandbox state for a bot's MAIN session computer
+# 9. Inspect read-only sandbox state for a bot's MAIN session computer
 gbot-go sandbox my-bot
 gbot-go sandbox --json my-bot
+
+# 10. Management & inspection (`admin`)
+gbot-go admin definition my-bot
+gbot-go admin todos my-bot
+gbot-go admin automations my-bot
+gbot-go admin automations --account
+gbot-go admin skills my-bot
+gbot-go admin skills add my-bot my-skill --file ./SKILL.md
+gbot-go admin skills remove my-bot my-skill
+gbot-go admin secrets my-bot
+gbot-go admin memory my-bot
+gbot-go admin plugins my-bot
+gbot-go admin capabilities
+gbot-go admin templates
+
+# 11. Sandbox object store (`store`)
+gbot-go store list my-bot
+gbot-go store put my-bot ./local.txt work/remote.txt
 ```
 
 ### `watch` Command
 
-`gbot-go watch [--bot <name>] [--interval <seconds>] [--once] [--json] [--from-start]`
+`gbot-go watch [--stream] [--bot <name>] [--interval <seconds>] [--once] [--json] [--from-start]`
 
-- **Scope**: Polls the `MAIN` session transcript (via `ListGrokBotAgentSessions` / `EnsureSession`) of one bot (`--bot <name>`, resolved by name or ID) or all account bots (when `--bot` is omitted; pass `--include-team` to include team bots).
+- **Modes**:
+  - **Polling (default)**: Polls the `MAIN` (or `GROUP` for a room) session transcript (via `ListGrokBotAgentSessions` / `EnsureSession`) of one bot (`--bot <name>`, resolved by name or ID) or all account bots (when `--bot` is omitted; pass `--include-team` to include team bots).
+  - **Streaming (`--stream`)**: Opens `WatchGrokBotTranscripts` over Connect server streaming (`Content-Type: application/connect+proto` with 5-byte length-prefixed envelopes). Reconnects with exponential backoff (`1s`..`15s`) in loop mode (and before `connected.absolute_lifetime_ms` expiry), or exits cleanly when the stream ends in `--once` mode. Hydrates any `body_omitted=true` entries via `PresignSandBoxStoreReads` and handles `cleared` and `cursor_too_old` (resync via `ListGrokBotTranscriptEntries`).
 - **Flags**:
-  - `--bot <name>`: Poll only the named bot (or agent ID).
-  - `--interval <seconds>`: Polling interval in seconds (default `30`).
-  - `--once`: Run a single poll cycle and exit `0` even when there are no new entries.
+  - `--stream`: Use `WatchGrokBotTranscripts` server-streaming RPC instead of polling.
+  - `--bot <name>`: Watch only the named bot (or agent ID).
+  - `--interval <seconds>`: Polling interval in seconds (default `30`, polling mode).
+  - `--once`: Run a single poll cycle (or read a single stream until it closes) and exit `0`.
   - `--json`: Emit one compact JSON object per line (`bot`, `agent_id`, `session_id`, `sender`, `role`, `entry_kind`, `text`, `seq`, `generation`, `entry_id`, `ts_ms`, `widget`) without truncating `text`.
-  - `--from-start`: On the first run for a `(bot, session)`, emit existing history before advancing the cursor (default behavior without `--from-start` initializes the cursor at the tail without flooding history).
+  - `--from-start`: On the first run for a `(bot, session)`, emit existing history (including `replay=true` frames in `--stream` mode) before advancing the cursor (default behavior without `--from-start` initializes the cursor at the tail without flooding history).
   - `--all`: Include entries with empty text (skipped by default).
   - `--include-team`: Include team bots when `--bot` is omitted.
 - **Human output**: Emits `[bot] [sender] text` as one line per new entry, collapsing internal newlines and truncating `text` at 200 runes (`...`).
-- **Signals**: Handles `SIGINT` and `SIGTERM` cleanly, exiting `0` after persisting cursors for completed polls.
+- **Signals**: Handles `SIGINT` and `SIGTERM` cleanly, exiting `0` after persisting cursors for completed polls/frames.
 
 #### Cursor State & Design
 
 - **State file**: `~/.config/grokbot-go/watch-state.json` (written atomically with mode `0600` in a `0700` directory).
 - **Keying**: Cursors are keyed per `(agent_id, session_id)` (`"<agent_id>::<session_id>"`).
-- **Cursor identity**: Uses `(generation, last_seq)` from `ListGrokBotTranscriptEntries` as the primary monotonic cursor, with `FetchTranscriptSince` paging backwards via `before_seq` (page size `100`) if more than 100 entries arrive between polls. `last_entry_id` and `last_ts_ms` are also recorded for diagnostics. If `generation` changes, `seq` resets are treated as a new stream rather than suppressed. For entries without a sequence number (`seq == 0`), `watch` falls back to `entry_id` or a SHA-256 content fingerprint tracked in a bounded `recent_keys` window.
+- **Cursor identity**: Shares one cursor state across polling and `--stream` sessions so switching modes does not double-emit. Uses `(generation, last_seq)` for transcript deduplication plus `after_updated_seq` (`GrokBotTranscriptCursor.after_updated_seq`) for `WatchGrokBotTranscripts` resume requests. In polling mode, `FetchTranscriptSince` pages backwards via `before_seq` (page size `100`) if more than 100 entries arrive between polls. `last_entry_id` and `last_ts_ms` are also recorded for diagnostics. If `generation` changes, `seq` resets are treated as a new stream rather than suppressed. For entries without a sequence number (`seq == 0`), `watch` falls back to `entry_id` or a SHA-256 content fingerprint tracked in a bounded `recent_keys` window.
+
+### `room` Command
+
+- `gbot-go room create <name> [--member <bot-name>]... [--description <text>] [--json]`
+  - Resolves each `--member` bot name via `ListGrokBotAgents`, generates a room UUIDv4, calls `CreateGrokBotRoom` (including `member_agent_ids`; follows up with `SetGrokBotRoomMembers` if the created room response omits `member_agent_ids`), saves `room_id -> name` to `~/.config/grokbot-go/rooms.json` (mode `0600`), and prints the room ID.
+- `gbot-go room list [--include-team] [--json]`
+  - Calls `ListGrokBotAgents` and filters entries with `kind == GROK_BOT_AGENT_KIND_ROOM`.
+- `gbot-go room send <room-id-or-name> <message>` (`--session`, `--message-id`, `--json`)
+  - Resolves `<room-id-or-name>` via `~/.config/grokbot-go/rooms.json` and `ListGrokBotAgents` (`kind=ROOM`), resolves the room session (`GROUP` -> `MAIN` -> first -> `viewer_session_id` -> `""`), and calls `SendGrokBotUserMessage`.
+- `gbot-go room thread <room-id-or-name>` (`--session`, `--limit`, `--all`, `--json`)
+  - Resolves room + session and reads transcript entries via `ListGrokBotTranscriptEntries` (plus `PresignSandBoxStoreReads` for omitted blobs), reusing `thread`'s rendering.
 
 ## Ported RPCs & Transport
 
-Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto`, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
+Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for unary, `Content-Type: application/connect+proto` with 5-byte `EncodeFrame`/`FrameDecoder` envelopes for server streaming, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
 
 Ported RPCs on `aiserver.v1.GrokBotService`:
 
-- `aiserver.v1.GrokBotService/ListGrokBotAgents` — lists account (and optionally team) bots and resolves bot names to `agent_id`.
-- `aiserver.v1.GrokBotService/ListGrokBotAgentSessions` — resolves the `MAIN` session (falling back to the first session or `""`, matching `grokbot-client`).
-- `aiserver.v1.GrokBotService/SendGrokBotUserMessage` — sends a user message (`source = GROK_BOT_CLIENT_SURFACE_DESKTOP`) and checks `GrokBotHarnessRefusal` / `REFUSED` delivery.
-- `aiserver.v1.GrokBotService/ListGrokBotTranscriptEntries` — fetches recent transcript entries for a bot session.
+- `aiserver.v1.GrokBotService/ListGrokBotAgents` — lists account (and optionally team) bots and rooms (`kind = GROK_BOT_AGENT_KIND_ROOM`) and resolves names to `agent_id`.
+- `aiserver.v1.GrokBotService/ListGrokBotAgentSessions` — resolves `MAIN` (for bots) or `GROUP` (for rooms), falling back to `viewer_session_id` or `""`.
+- `aiserver.v1.GrokBotService/CreateGrokBotRoom` — creates a shared room (`GrokBotAgent` with `kind = ROOM`) with optional `member_agent_ids`.
+- `aiserver.v1.GrokBotService/SetGrokBotRoomMembers` — sets room membership (`member_agent_ids`) if needed separately.
+- `aiserver.v1.GrokBotService/SendGrokBotUserMessage` — sends a user message (`source = GROK_BOT_CLIENT_SURFACE_DESKTOP`) to a bot or room session and checks `GrokBotHarnessRefusal` / `REFUSED` delivery.
+- `aiserver.v1.GrokBotService/ListGrokBotTranscriptEntries` — fetches recent transcript entries for a bot or room session.
+- `aiserver.v1.GrokBotService/WatchGrokBotTranscripts` — server-streaming transcript watch (`GrokBotTranscriptWatchFrame`) for `gbot-go watch --stream`.
 - `aiserver.v1.GrokBotService/PresignSandBoxStoreReads` — resolves pre-signed URLs when a transcript entry has `body_omitted=true` and `blob_hash` set, then downloads the omitted body over HTTP GET.
 - `aiserver.v1.GrokBotService/GetGrokBotSendStatus` — queries send delivery status (`GrokBotSendStatus`, `echo_entry_id`, `rejection_code`, `accepted_at_ms`) for `gbot-go status`.
 - `aiserver.v1.GrokBotService/ListGrokBotUserComputers` — lists `GrokBotUserComputerPresence` entries (`machine_id`, `hello`, `last_seen_at_ms`) for `gbot-go computers`.
 - `aiserver.v1.GrokBotService/GetSandBoxRunState` — read-only query returning `SandBoxRunState` and `image_update_available` for `gbot-go sandbox`.
 - `aiserver.v1.GrokBotService/EnsureSandBox` — queried without `wake=true` (matching `grokbot/desktop.py`) when `run_state` is `RUNNING`/`STARTING`, when `GetSandBoxRunState` is unavailable, or when `--ensure` is passed; credential fields (`network_token`, `exec_daemon_auth_token`, `gateway_token`) are never stored or printed.
+- `aiserver.v1.GrokBotService/AdminGetGrokBotAgentDefinition` — fetches agent identity and definition metadata (`GrokBotAgentDefinitionIdentity` + `GrokBotAgentDefinition`) for `gbot-go admin definition`.
+- `aiserver.v1.GrokBotService/ListGrokBotAgentTodos` — lists `agent.v1.TodoItem` entries for `gbot-go admin todos`.
+- `aiserver.v1.GrokBotService/ListGrokBotAgentAutomations` / `ListGrokBotAccountAutomations` — lists agent or account automations for `gbot-go admin automations`.
+- `aiserver.v1.GrokBotService/ListGrokBotAgentSkills` / `AddGrokBotAgentSkill` / `RemoveGrokBotAgentSkill` — lists, adds, or removes agent skills for `gbot-go admin skills`.
+- `aiserver.v1.GrokBotService/ListGrokBotSecrets` — lists secret metadata (`name`, `description`, timestamps; never values) for `gbot-go admin secrets`.
+- `aiserver.v1.GrokBotService/ListGrokBotMemoryShards` — lists memory shard metadata (`agent_id`, `harness`, `version`, `profile_bytes`, `log_keys`) for `gbot-go admin memory`.
+- `aiserver.v1.GrokBotService/GetGrokBotAgentPlugins` — lists plugins/connectors (with `include_mcp_config=false` and `variables_json`/`mcp_config_json` excluded) for `gbot-go admin plugins`.
+- `aiserver.v1.GrokBotService/GetGrokBotRuntimeCapabilities` / `GetGrokBotUserRuntimeSettings` — fetches feature flags and user runtime settings for `gbot-go admin capabilities`.
+- `aiserver.v1.GrokBotService/ListGrokBotTemplates` — lists template names/IDs/descriptions for `gbot-go admin templates`.
+- `aiserver.v1.GrokBotService/ListSandBoxStoreObjects` — lists sandbox store object paths and sizes for `gbot-go store list`.
+- `aiserver.v1.GrokBotService/PresignSandBoxStoreWrites` — presigns object store uploads followed by HTTP PUT in `gbot-go store put`.
 
 Auth HTTP endpoints:
 
@@ -120,9 +174,17 @@ Auth HTTP endpoints:
 ## Stubbed, Out of Scope, or Uncertain
 
 - **Stubbed**: `RefreshTokenStrategy` (`POST /oauth/token`) is stubbed because `/oauth/token` is unconfirmed in the Cursor CLI bundle upstream (matching `grokbot/auth.py` notes).
-- **Connect streaming framing**: `EncodeFrame` / `FrameDecoder` (5-byte flags + big-endian length envelopes) are implemented and unit-tested in `internal/connect`, though streaming RPCs (`WatchGrokBotTranscripts`) are not wired to a CLI command in this scope.
+- **Room listing (`room list`)**: There is **no** dedicated `ListGrokBotRooms` RPC in `GrokBotService.proto`. Instead, `CreateGrokBotRoomResponse` and `SetGrokBotRoomMembersResponse` return `GrokBotAgent`, and `GrokBotAgent.kind` includes `GROK_BOT_AGENT_KIND_ROOM = 2` alongside `member_agent_ids` and `people`. `gbot-go room list` therefore calls `ListGrokBotAgents` and filters `kind == ROOM`. If the live backend omits rooms from `ListGrokBotAgents`, `~/.config/grokbot-go/rooms.json` still resolves locally created rooms by name for `room send` and `room thread`.
+- **Room send path (`room send`)**: Implemented using `SendGrokBotUserMessage` (`agent_id = <room-id>`, `session_id = <GROUP | MAIN | viewer_session_id | "">`, `source = GROK_BOT_CLIENT_SURFACE_DESKTOP`) rather than `SendGrokBotAgentMessage`. `SendGrokBotAgentMessageRequest` requires `from_agent_id` (agent-to-agent messaging) and has no `session_id`, whereas rooms are `GrokBotAgent` entities (`kind = ROOM`, `viewer_session_id`) and `GrokBotAgentSessionKind` defines `GROK_BOT_AGENT_SESSION_KIND_GROUP = 5`. **Uncertainty**: unverified against the live backend whether `SendGrokBotUserMessage` expects the `GROUP` session ID, `viewer_session_id`, or `""`; pass `--session <id>` to override if needed.
+- **Room member turn cancellation (`room cancel` skipped)**: `CancelGrokBotRoomMemberTurnRequest` (`types.proto`) has fields `nonce = 1`, `member_agent_id = 2`, `reason = 3` and no `room_id` field. `nonce` is an internal turn-dispatch correlation token generated for `RequestGrokBotRoomMemberTurn` and is not exposed by `ListGrokBotAgents`, `ListGrokBotAgentSessions`, `ListGrokBotTranscriptEntries`, or `WatchGrokBotTranscripts` (`GrokBotAgentLiveState` only exposes `active_group_member_id`). Because a caller passing `<room-id-or-name> <bot-name>` cannot obtain the active `nonce`, `gbot-go room cancel` is skipped.
 - **`status` schema notes (`GetGrokBotSendStatus`)**: `GetGrokBotSendStatusResponse` reports delivery durability (`UNSPECIFIED`, `NOT_FOUND`, `ACCEPTED`, `REJECTED`, `PENDING`, `UNKNOWN_DURABILITY`), `echo_entry_id`, `rejection_code`, and `accepted_at_ms`. It does **not** carry a live turn running/finished flag (`is_running` is only present in `WatchGrokBotTranscripts` streaming events). `GetGrokBotSendStatusRequest` includes `agent_id` and `session_id` alongside `message_id`; pass `--bot <name>` (and optionally `--session <id>`) if the backend requires agent/session scoping, otherwise `agent_id` and `session_id` are sent empty.
 - **`computers` schema notes (`ListGrokBotUserComputers`)**: Recovered from `grokbot/_proto/aiserver/v1/GrokBotService_pb2.py`, `types_pb2.py`, and `proto/aiserver/v1/types.proto` (`ListGrokBotUserComputersResponse.computers` -> `GrokBotUserComputerPresence` -> `GrokBotUserComputerHello` + `GrokBotUserComputerCapabilities`). The 0.51.0 descriptor has no separate OS/platform field or online/offline enum field; platform/variant and freshness are represented by `hello.variant`, `hello.standing`, `hello.supervised`, and `last_seen_at_ms`.
 - **`sandbox` behavior & schema notes (`GetSandBoxRunState` / `EnsureSandBox`)**: In the 0.51.0 schema, both `GetSandBoxRunStateRequest` and `EnsureSandBoxRequest` are account-level (no `agent_id`/`session_id` fields; `temporal` harness bots run as cloud workflows and have no desktop sandbox). `gbot-go sandbox <bot-name>` resolves the bot and its `MAIN` session, calls `GetSandBoxRunState` first (pure read-only), and only calls `EnsureSandBox` (with `wake` omitted, never `wake=true`) when `run_state` is `RUNNING`/`STARTING` (to obtain `vnc_url` if already present), when `GetSandBoxRunState` returns not-found/unimplemented, or when `--ensure` is passed. **Important**: if `EnsureSandBox` is called directly (via `--ensure` or fallback), `EnsureSandBox` itself may provision/create a sandbox on the backend if none exists. Credential/token fields (`network_token`, `exec_daemon_auth_token`, `gateway_token`) are never stored or printed; `vnc_url` is printed only if already present in the response.
-- **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
-- **Out of scope**: MCP server mode, `DashboardService/GetMe`, bot create/update/delete, groups/rooms, skills, secrets management, widgets, and interactive VNC/RFB streaming.
+- **`admin definition` schema notes (`AdminGetGrokBotAgentDefinition`)**: `GrokBotService.proto` (0.51.0) exposes `AdminGetGrokBotAgentDefinition` rather than a non-admin `GetGrokBotAgentDefinition` RPC; non-admin tokens may receive `permission_denied` or a `refusal` string. Neither `GrokBotAgentDefinitionIdentity`, `GrokBotAgentDefinition`, nor `GrokBotAgent` contains a `model` field in schema 0.51.0.
+- **`admin skills add/remove` notes**: `AddGrokBotAgentSkillRequest` requires a non-empty `content` string alongside optional `name`/`description`, so `gbot-go admin skills add <bot> <name>` requires `--content`, `--file`, or positional `<content>`.
+- **`admin secrets` notes (`ListGrokBotSecrets`)**: `ListGrokBotSecretsRequest` carries `string id = 1` (`agent_id`, required on Team Bot accounts per `grokbot/secrets.py` and often returning `permission_denied` on personal accounts). `<bot>` / `--bot` is optional on the CLI (sending `id=""` if omitted). `GrokBotSecret` carries no secret value field, and unknown fields are ignored during decoding.
+- **`admin memory` notes (`ListGrokBotMemoryShards`)**: `ListGrokBotMemoryShardsRequest` is empty (account-wide) and no separate read RPC exists in `GrokBotService.proto` (`PutGrokBotMemoryShard` is write-only). `gbot-go admin memory <bot>` filters by `agent_id` and prints metadata only (`profile_bytes`, `log_count`, sorted `log_keys`) without dumping shard contents.
+- **`admin plugins` notes (`GetGrokBotAgentPlugins`)**: Read-only (`SetGrokBotAgentPlugins` / `SetGrokBotAgentPluginVariables` are omitted). Calls with `include_mcp_config=false` and excludes `variables_json` and `mcp_config_json` from the decoded output struct to prevent secret leakage.
+- **`store list` / `store put` schema notes (`ListSandBoxStoreObjects` / `PresignSandBoxStoreWrites`)**: Both requests are account-scoped in schema 0.51.0 (no `agent_id` or `session_id` field, matching `GetSandBoxRunState` / `EnsureSandBox` / `PresignSandBoxStoreReads`). `gbot-go store` resolves `<bot>` and its `MAIN` session (rejecting `temporal` harness bots), and `store put` supports single-PUT presigned URLs only (returning an error if the server responds with a `multipart`-only instruction instead of a PUT `url`, since `CompleteSandBoxStoreMultipartWrites` is not implemented).
+- **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/GrokBotService.proto`, `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
+- **Out of scope**: MCP server mode, `DashboardService/GetMe`, bot create/update/delete, `room cancel`, `PutGrokBotSecret`/`DeleteGrokBotSecret`, `SetGrokBotAgentPlugins`, `PutGrokBotMemoryShard`, multipart store uploads, widgets, and interactive VNC/RFB streaming.

@@ -278,30 +278,7 @@ func (c *Client) ListTranscriptEntries(ctx context.Context, agentID, sessionID s
 		return TranscriptPage{}, err
 	}
 
-	var omitted []string
-	seen := make(map[string]struct{})
-	for _, e := range page.Entries {
-		if e.BodyOmitted && e.BlobHash != "" {
-			if _, ok := seen[e.BlobHash]; !ok {
-				seen[e.BlobHash] = struct{}{}
-				omitted = append(omitted, e.BlobHash)
-			}
-		}
-	}
-	var fetchErr error
-	if len(omitted) > 0 {
-		var blobs map[string][]byte
-		blobs, fetchErr = c.fetchBlobs(ctx, omitted)
-		for i := range page.Entries {
-			e := &page.Entries[i]
-			if e.BodyOmitted && e.BlobHash != "" {
-				if data, ok := blobs[e.BlobHash]; ok {
-					e.BodyRaw = data
-					e.BodyOmitted = false
-				}
-			}
-		}
-	}
+	fetchErr := c.hydrateOmittedEntries(ctx, page.Entries)
 
 	sort.SliceStable(page.Entries, func(i, j int) bool {
 		return page.Entries[i].Seq < page.Entries[j].Seq
@@ -310,6 +287,33 @@ func (c *Client) ListTranscriptEntries(ctx context.Context, agentID, sessionID s
 		return page, fmt.Errorf("fetch omitted transcript bodies: %w", fetchErr)
 	}
 	return page, nil
+}
+
+func (c *Client) hydrateOmittedEntries(ctx context.Context, entries []TranscriptEntry) error {
+	var omitted []string
+	seen := make(map[string]struct{})
+	for _, e := range entries {
+		if e.BodyOmitted && e.BlobHash != "" {
+			if _, ok := seen[e.BlobHash]; !ok {
+				seen[e.BlobHash] = struct{}{}
+				omitted = append(omitted, e.BlobHash)
+			}
+		}
+	}
+	if len(omitted) == 0 {
+		return nil
+	}
+	blobs, fetchErr := c.fetchBlobs(ctx, omitted)
+	for i := range entries {
+		e := &entries[i]
+		if e.BodyOmitted && e.BlobHash != "" {
+			if data, ok := blobs[e.BlobHash]; ok {
+				e.BodyRaw = data
+				e.BodyOmitted = false
+			}
+		}
+	}
+	return fetchErr
 }
 
 // FetchTranscriptSince returns transcript entries in ascending Seq order,
@@ -474,14 +478,14 @@ func ExtractPublicEntry(e TranscriptEntry) PublicEntry {
 			if err := json.Unmarshal([]byte(raw), &obj); err == nil && obj != nil {
 				out.TsMs = extractTsMs(obj)
 				out.Text = extractTextField(obj, "text", "content", "prompt")
-				out.Role = firstNonEmptyString(obj, "role", "author", "from")
+				out.Role = firstNonEmptyString(obj, "role", "author", "from", "speaker_name", "sender")
 
 				if msg, ok := obj["message"].(map[string]any); ok {
 					if out.Text == "" {
 						out.Text = extractTextField(msg, "content", "text")
 					}
 					if out.Role == "" {
-						out.Role = firstNonEmptyString(msg, "role", "author", "from")
+						out.Role = firstNonEmptyString(msg, "role", "author", "from", "speaker_name", "sender")
 					}
 					if out.TsMs == 0 {
 						out.TsMs = extractTsMs(msg)

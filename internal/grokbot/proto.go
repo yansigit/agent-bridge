@@ -149,20 +149,52 @@ func (r ListAgentsRequest) MarshalProto() []byte {
 	return b
 }
 
+// RoomPerson maps to aiserver.v1.GrokBotRoomPerson.
+type RoomPerson struct {
+	DisplayName string `json:"display_name,omitempty"`
+	AvatarURL   string `json:"avatar_url,omitempty"`
+	IsViewer    bool   `json:"is_viewer,omitempty"`
+}
+
 // Agent maps to aiserver.v1.GrokBotAgent.
 type Agent struct {
-	ID              string `json:"id"`
-	LegacyAgentID   string `json:"legacy_agent_id,omitempty"`
-	AgentID         string `json:"agent_id"`
-	Name            string `json:"name"`
-	Description     string `json:"description,omitempty"`
-	Title           string `json:"title,omitempty"`
-	Harness         string `json:"harness,omitempty"`
-	Role            string `json:"role,omitempty"`
-	Kind            string `json:"kind,omitempty"`
-	ViewerSessionID string `json:"viewer_session_id,omitempty"`
-	CreatedAtMs     int64  `json:"created_at_ms,omitempty"`
-	UpdatedAtMs     int64  `json:"updated_at_ms,omitempty"`
+	ID               string       `json:"id"`
+	LegacyAgentID    string       `json:"legacy_agent_id,omitempty"`
+	AgentID          string       `json:"agent_id"`
+	Name             string       `json:"name"`
+	Description      string       `json:"description,omitempty"`
+	Title            string       `json:"title,omitempty"`
+	Harness          string       `json:"harness,omitempty"`
+	Role             string       `json:"role,omitempty"`
+	Kind             string       `json:"kind,omitempty"`
+	ViewerSessionID  string       `json:"viewer_session_id,omitempty"`
+	MemberAgentIDs   []string     `json:"member_agent_ids,omitempty"`
+	OwnerDisplayName string       `json:"owner_display_name,omitempty"`
+	People           []RoomPerson `json:"people,omitempty"`
+	CreatedAtMs      int64        `json:"created_at_ms,omitempty"`
+	UpdatedAtMs      int64        `json:"updated_at_ms,omitempty"`
+}
+
+func unmarshalRoomPerson(data []byte) (RoomPerson, error) {
+	var p RoomPerson
+	err := wire.Decode(data, func(f wire.Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == wire.TypeBytes {
+				p.DisplayName = string(f.Bytes)
+			}
+		case 2:
+			if f.WireType == wire.TypeBytes {
+				p.AvatarURL = string(f.Bytes)
+			}
+		case 3:
+			if f.WireType == wire.TypeVarint {
+				p.IsViewer = f.Varint != 0
+			}
+		}
+		return nil
+	})
+	return p, err
 }
 
 func unmarshalAgent(data []byte) (Agent, error) {
@@ -193,6 +225,22 @@ func unmarshalAgent(data []byte) (Agent, error) {
 			a.ViewerSessionID = string(f.Bytes)
 		case 19:
 			a.Kind = agentKindName(f.Varint)
+		case 20:
+			if f.WireType == wire.TypeBytes {
+				a.MemberAgentIDs = append(a.MemberAgentIDs, string(f.Bytes))
+			}
+		case 21:
+			if f.WireType == wire.TypeBytes {
+				a.OwnerDisplayName = string(f.Bytes)
+			}
+		case 22:
+			if f.WireType == wire.TypeBytes {
+				p, err := unmarshalRoomPerson(f.Bytes)
+				if err != nil {
+					return err
+				}
+				a.People = append(a.People, p)
+			}
 		}
 		return nil
 	})

@@ -23,7 +23,9 @@ type Options struct {
 	Backend        string
 	AuthPath       string
 	WatchStatePath string
+	RoomsPath      string
 	WatchInterval  time.Duration
+	StreamBackoff  time.Duration
 	Client         *grokbot.Client
 	HTTPClient     *http.Client
 	PollFunc       auth.PollerFunc
@@ -95,12 +97,18 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runThread(ctx, args[1:], opts)
 	case "watch":
 		return runWatch(ctx, args[1:], opts)
+	case "room":
+		return runRoom(ctx, args[1:], opts)
 	case "status":
 		return runStatus(ctx, args[1:], opts)
 	case "computers":
 		return runComputers(ctx, args[1:], opts)
 	case "sandbox":
 		return runSandbox(ctx, args[1:], opts)
+	case "admin":
+		return runAdmin(ctx, args[1:], opts)
+	case "store":
+		return runStore(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", args[0])
 		printUsage(opts.stderr())
@@ -116,10 +124,13 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  bots                          List account bots (name + id)")
 	fmt.Fprintln(w, "  send <bot-name> <message>     Send a message to a bot (fire-and-forget)")
 	fmt.Fprintln(w, "  thread <bot-name>             Print recent messages in a bot's thread")
-	fmt.Fprintln(w, "  watch                         Poll bot transcripts for new messages")
+	fmt.Fprintln(w, "  watch                         Poll or stream bot transcripts for new messages")
+	fmt.Fprintln(w, "  room <subcommand>             Manage and message shared rooms (create, list, send, thread)")
 	fmt.Fprintln(w, "  status <message-id>           Check delivery status of a sent message")
 	fmt.Fprintln(w, "  computers                     List user computers registered on the account")
 	fmt.Fprintln(w, "  sandbox <bot-name>            Inspect read-only sandbox state for a bot")
+	fmt.Fprintln(w, "  admin <subcommand>            Inspect bot definitions, todos, automations, skills, secrets, memory, plugins, capabilities, templates")
+	fmt.Fprintln(w, "  store <subcommand>            List or push files in the sandbox object store (list, put)")
 }
 
 func runLogin(ctx context.Context, args []string, opts Options) int {
@@ -344,31 +355,35 @@ func runThread(ctx context.Context, args []string, opts Options) int {
 		return 1
 	}
 
-	entries := make([]grokbot.PublicEntry, 0, len(page.Entries))
-	for _, raw := range page.Entries {
+	renderTranscript(opts.stdout(), page.Entries, *showAll, *jsonOut)
+	return 0
+}
+
+func renderTranscript(w io.Writer, rawEntries []grokbot.TranscriptEntry, showAll, jsonOut bool) {
+	entries := make([]grokbot.PublicEntry, 0, len(rawEntries))
+	for _, raw := range rawEntries {
 		pub := grokbot.ExtractPublicEntry(raw)
-		if !*showAll && strings.TrimSpace(pub.Text) == "" {
+		if !showAll && strings.TrimSpace(pub.Text) == "" {
 			continue
 		}
 		entries = append(entries, pub)
 	}
 
-	if *jsonOut {
-		enc := json.NewEncoder(opts.stdout())
+	if jsonOut {
+		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(entries)
-		return 0
+		return
 	}
 
 	if len(entries) == 0 {
-		fmt.Fprintln(opts.stdout(), "(no messages)")
-		return 0
+		fmt.Fprintln(w, "(no messages)")
+		return
 	}
 
 	for _, e := range entries {
-		fmt.Fprintf(opts.stdout(), "[%s] %s\n", entrySender(e), e.Text)
+		fmt.Fprintf(w, "[%s] %s\n", entrySender(e), e.Text)
 	}
-	return 0
 }
 
 func entrySender(e grokbot.PublicEntry) string {

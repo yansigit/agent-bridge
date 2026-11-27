@@ -3,8 +3,11 @@ package connect
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"gbot-go/internal/auth"
@@ -110,4 +113,97 @@ func TestUnaryNotFound(t *testing.T) {
 	if !IsNotFound(err) {
 		t.Fatalf("expected NotFound error, got %v", err)
 	}
+}
+
+func TestServerStreamFrames401RetryAndErrors(t *testing.T) {
+	t.Run("chunked frames, 401 retry, and clean trailer", func(t *testing.T) {
+		calls := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls++
+			if r.Header.Get("Content-Type") != "application/connect+proto" {
+				t.Fatalf("unexpected Content-Type: %s", r.Header.Get("Content-Type"))
+			}
+			body, _ := io.ReadAll(r.Body)
+			var dec FrameDecoder
+			reqFrames := dec.Feed(body)
+			if len(reqFrames) != 1 || reqFrames[0].Flags != 0 || !bytes.Equal(reqFrames[0].Payload, []byte{0x08, 0x01}) {
+				t.Fatalf("unexpected framed request: %+v", reqFrames)
+			}
+			if calls == 1 {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte(`{"code":"unauthenticated","message":"expired"}`))
+				return
+			}
+			w.WriteHeader(http.StatusOK)
+			streamBytes := append(EncodeFrame([]byte("frame-one"), 0), EncodeFrame([]byte("frame-two"), 0)...)
+			streamBytes = append(streamBytes, EncodeFrame([]byte(`{}`), FlagTrailer)...)
+			// Write in partial chunks to exercise incremental FrameDecoder across reads.
+			_, _ = w.Write(streamBytes[:4])
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			_, _ = w.Write(streamBytes[4:])
+		}))
+		defer srv.Close()
+
+		ca := &countingAuth{}
+		c := NewClient(ca)
+		c.BaseURL = srv.URL
+		c.HTTP = srv.Client()
+
+		var got [][]byte
+		err := c.ServerStream(context.Background(), "aiserver.v1.GrokBotService", "WatchGrokBotTranscripts", []byte{0x08, 0x01}, func(payload []byte) error {
+			cp := make([]byte, len(payload))
+			copy(cp, payload)
+			got = append(got, cp)
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("ServerStream failed: %v", err)
+		}
+		if calls != 2 || ca.unauths != 1 {
+			t.Fatalf("expected 401 retry, got calls=%d unauths=%d", calls, ca.unauths)
+		}
+		if len(got) != 2 || string(got[0]) != "frame-one" || string(got[1]) != "frame-two" {
+			t.Fatalf("unexpected frames: %q", got)
+		}
+	})
+
+	t.Run("trailer error returns StreamError", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(EncodeFrame([]byte(`{"error":{"code":"internal","message":"stream boom"}}`), FlagTrailer))
+		}))
+		defer srv.Close()
+
+		st, _ := auth.NewStatic("t")
+		c := NewClient(st)
+		c.BaseURL = srv.URL
+		c.HTTP = srv.Client()
+
+		err := c.ServerStream(context.Background(), "aiserver.v1.GrokBotService", "WatchGrokBotTranscripts", nil, nil)
+		var se *StreamError
+		if !errors.As(err, &se) || se.Code != "internal" || !strings.Contains(se.Message, "stream boom") {
+			t.Fatalf("expected StreamError, got %v", err)
+		}
+	})
+
+	t.Run("truncated frame on EOF returns ErrUnexpectedEOF", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			frame := EncodeFrame([]byte("hello"), 0)
+			_, _ = w.Write(frame[:len(frame)-2])
+		}))
+		defer srv.Close()
+
+		st, _ := auth.NewStatic("t")
+		c := NewClient(st)
+		c.BaseURL = srv.URL
+		c.HTTP = srv.Client()
+
+		err := c.ServerStream(context.Background(), "aiserver.v1.GrokBotService", "WatchGrokBotTranscripts", nil, nil)
+		if !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Fatalf("expected ErrUnexpectedEOF, got %v", err)
+		}
+	})
 }
