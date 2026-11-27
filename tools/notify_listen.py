@@ -26,9 +26,13 @@ currently in the transcript (for bootstrapping after results were
 already read through another channel) and exits 3 without delivering.
 """
 import argparse
+import contextlib
+import fcntl
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -38,18 +42,75 @@ STATE = Path.home() / ".config" / "grokbot-go" / "notify-delivered.json"
 WATCH_STATE = Path.home() / ".config" / "grokbot-go" / "watch-state.json"
 
 
+@contextlib.contextmanager
+def _wm_lock():
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = STATE.with_suffix(".lock")
+    with open(lock_path, "a+", encoding="utf-8") as lf:
+        fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
 def load_wm():
     try:
-        return json.loads(STATE.read_text())
+        text = STATE.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
     except Exception:
         return {}
+    if not text.strip():
+        return {}
+    try:
+        data = json.loads(text)
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def save_wm(wm):
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    tmp = STATE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(wm, indent=1))
-    tmp.replace(STATE)
+    payload = json.dumps(wm, indent=1)
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(STATE.parent),
+        prefix=f".{STATE.name}.",
+        suffix=".tmp",
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, STATE)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+def record_delivery(acct, ev):
+    """Durably persist the delivered watermark before emitting the event.
+
+    Returns False if a concurrent run already recorded a watermark at or above
+    this event, True once the updated watermark is atomically written to disk.
+    """
+    new_mark = {
+        "ts": ev.get("ts_ms") or 0,
+        "entry_id": ev.get("entry_id"),
+    }
+    with _wm_lock():
+        wm = load_wm()
+        current = wm.get(acct)
+        if current is not None and not is_newer(ev, current):
+            return False
+        wm[acct] = new_mark
+        save_wm(wm)
+    return True
 
 
 def run_watch(args, timeout=180):
@@ -99,7 +160,7 @@ def main():
     acct = a.account or "main"
     acct_args = ["--account", a.account] if a.account else []
 
-    scratch = f"scratch-{acct}-{int(time.time())}"
+    scratch = f"scratch-{acct}-{os.getpid()}-{int(time.time())}"
     try:
         history = run_watch(["--once", "--json", "--from-start",
                              "--bot", a.bot, "--watch-key", scratch,
@@ -110,18 +171,21 @@ def main():
 
     if a.init_watermark:
         if replies:
-            newest = max(replies, key=lambda e: e.get("ts_ms") or 0)
-            wm = load_wm()
-            wm[acct] = {"ts": newest.get("ts_ms") or 0,
-                        "entry_id": newest.get("entry_id")}
-            save_wm(wm)
-            print(f"watermark[{acct}] = ts {wm[acct]['ts']} "
-                  f"entry {wm[acct]['entry_id']}")
+            newest = max(replies, key=lambda e: (e.get("ts_ms") or 0, e.get("seq") or 0))
+            with _wm_lock():
+                wm = load_wm()
+                wm[acct] = {"ts": newest.get("ts_ms") or 0,
+                            "entry_id": newest.get("entry_id")}
+                save_wm(wm)
+                saved = wm[acct]
+            print(f"watermark[{acct}] = ts {saved['ts']} "
+                  f"entry {saved['entry_id']}")
         else:
             print(f"watermark[{acct}]: no assistant events found")
         return 3
 
-    wm = load_wm()
+    with _wm_lock():
+        wm = load_wm()
     mark = wm.get(acct)
     if mark is None:
         # First arm ever: replies newer than the newest user message are
@@ -129,14 +193,14 @@ def main():
         user_ts = max((e.get("ts_ms") or 0 for e in history
                        if e.get("sender") != "assistant"), default=0)
         mark = {"ts": user_ts, "entry_id": None}
-    pending = [e for e in replies if is_newer(e, mark)]
-    if pending:
-        ev = min(pending, key=lambda e: e.get("ts_ms") or 0)
-        wm[acct] = {"ts": ev.get("ts_ms") or 0,
-                    "entry_id": ev.get("entry_id")}
-        save_wm(wm)
-        print(json.dumps(ev))
-        return 0
+    pending = sorted(
+        (e for e in replies if is_newer(e, mark)),
+        key=lambda e: (e.get("ts_ms") or 0, e.get("seq") or 0),
+    )
+    for ev in pending:
+        if record_delivery(acct, ev):
+            print(json.dumps(ev), flush=True)
+            return 0
 
     # No backlog: stream live events on the persistent notify namespace.
     cmd = [str(BIN), "watch", "--stream", "--json", "--bot", a.bot,
@@ -156,19 +220,20 @@ def main():
                 continue
             if not is_newer(ev, mark):
                 continue
-            wm[acct] = {"ts": ev.get("ts_ms") or 0,
-                        "entry_id": ev.get("entry_id")}
-            save_wm(wm)
-            print(line, flush=True)
+            if not record_delivery(acct, ev):
+                continue
             proc.terminate()
             try:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 proc.kill()
+            print(line, flush=True)
             return 0
     finally:
         if proc.poll() is None:
             proc.terminate()
+    if proc.returncode is None:
+        proc.wait()
     err = proc.stderr.read() if proc.stderr else ""
     print(f"notify_listen: stream exited rc={proc.returncode} without an "
           f"event. stderr tail: {err[-300:]}", file=sys.stderr)

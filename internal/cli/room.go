@@ -123,10 +123,10 @@ func runRoomCreate(ctx context.Context, args []string, opts Options) int {
 	fs.Var(&members, "member", "Bot name or ID to add as a room member (repeatable)")
 	descFlag := fs.String("description", "", "Optional room description")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
 	if len(rest) != 1 || strings.TrimSpace(rest[0]) == "" {
 		fmt.Fprintln(opts.stderr(), "usage: gbot-go room create <name> [--member <bot-name>]... [--description <text>] [--json]")
 		return 2
@@ -189,10 +189,11 @@ func runRoomList(ctx context.Context, args []string, opts Options) int {
 	fs.SetOutput(opts.stderr())
 	includeTeam := fs.Bool("include-team", true, "Include team rooms")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	if fs.NArg() > 0 {
+	if len(rest) > 0 {
 		fmt.Fprintln(opts.stderr(), "usage: gbot-go room list [--include-team] [--json]")
 		return 2
 	}
@@ -372,10 +373,10 @@ func runRoomSend(ctx context.Context, args []string, opts Options) int {
 	sessionFlag := fs.String("session", "", "Explicit room session ID (defaults to GROUP / MAIN / viewer_session_id)")
 	msgIDFlag := fs.String("message-id", "", "Explicit message ID for idempotent retries")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
 	if len(rest) < 2 {
 		fmt.Fprintln(opts.stderr(), "usage: gbot-go room send [--session <id>] [--message-id <uuid>] [--json] <room-id-or-name> <message>")
 		return 2
@@ -410,10 +411,10 @@ func runRoomThread(ctx context.Context, args []string, opts Options) int {
 	limitFlag := fs.Uint("limit", 40, "Max transcript entries to fetch (1..100)")
 	showAll := fs.Bool("all", false, "Include entries with empty text")
 	jsonOut := fs.Bool("json", false, "Output JSON")
-	if err := fs.Parse(args); err != nil {
+	rest, err := parseInterspersedFlags(fs, args)
+	if err != nil {
 		return 2
 	}
-	rest := fs.Args()
 	if len(rest) != 1 {
 		fmt.Fprintln(opts.stderr(), "usage: gbot-go room thread [--session <id>] [--limit <n>] [--all] [--json] <room-id-or-name>")
 		return 2
