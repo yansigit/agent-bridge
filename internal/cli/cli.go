@@ -20,15 +20,18 @@ import (
 
 // Options configures CLI execution (overrideable for testing).
 type Options struct {
-	Backend     string
-	AuthPath    string
-	Client      *grokbot.Client
-	HTTPClient  *http.Client
-	PollFunc    auth.PollerFunc
-	PollTimeout time.Duration
-	PollEvery   time.Duration
-	Stdout      io.Writer
-	Stderr      io.Writer
+	Backend        string
+	AuthPath       string
+	WatchStatePath string
+	WatchInterval  time.Duration
+	Client         *grokbot.Client
+	HTTPClient     *http.Client
+	PollFunc       auth.PollerFunc
+	PollTimeout    time.Duration
+	PollEvery      time.Duration
+	Now            func() time.Time
+	Stdout         io.Writer
+	Stderr         io.Writer
 }
 
 func (o *Options) stdout() io.Writer {
@@ -90,6 +93,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runSend(ctx, args[1:], opts)
 	case "thread":
 		return runThread(ctx, args[1:], opts)
+	case "watch":
+		return runWatch(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", args[0])
 		printUsage(opts.stderr())
@@ -105,6 +110,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  bots                          List account bots (name + id)")
 	fmt.Fprintln(w, "  send <bot-name> <message>     Send a message to a bot (fire-and-forget)")
 	fmt.Fprintln(w, "  thread <bot-name>             Print recent messages in a bot's thread")
+	fmt.Fprintln(w, "  watch                         Poll bot transcripts for new messages")
 }
 
 func runLogin(ctx context.Context, args []string, opts Options) int {
@@ -351,14 +357,17 @@ func runThread(ctx context.Context, args []string, opts Options) int {
 	}
 
 	for _, e := range entries {
-		sender := e.Role
-		if sender == "" {
-			sender = e.EntryKind
-		}
-		if sender == "" {
-			sender = "unknown"
-		}
-		fmt.Fprintf(opts.stdout(), "[%s] %s\n", sender, e.Text)
+		fmt.Fprintf(opts.stdout(), "[%s] %s\n", entrySender(e), e.Text)
 	}
 	return 0
+}
+
+func entrySender(e grokbot.PublicEntry) string {
+	if e.Role != "" {
+		return e.Role
+	}
+	if e.EntryKind != "" {
+		return e.EntryKind
+	}
+	return "unknown"
 }

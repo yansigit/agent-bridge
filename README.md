@@ -2,6 +2,8 @@
 
 Go CLI client for **Grok Bot** cloud agents (`https://api2.cursor.sh`), porting the messaging core wire protocol from `grokbot-client` (`0.51.0` schema) and `grokbot-mcp` using only the Go standard library.
 
+`gbot-go` provides direct 1:1 messaging (`send`, `thread`) and durable inbound polling (`watch`), allowing it to replace the legacy Cloudflare-Worker mailbox for 1:1 bot communication and wakeups (shared multi-party rooms remain outside this CLI's scope).
+
 ## Build
 
 Requires Go (tested with `go1.27.4`):
@@ -53,7 +55,34 @@ gbot-go send --message-id <uuid> my-bot "retry same message"
 # 4. Print recent messages in a bot's conversation thread
 gbot-go thread my-bot
 gbot-go thread --limit 20 --all my-bot
+
+# 5. Poll for new messages (one-shot or continuous loop with durable cursor)
+gbot-go watch --once
+gbot-go watch --bot my-bot --interval 15 --json
+gbot-go watch --bot my-bot --from-start --once
 ```
+
+### `watch` Command
+
+`gbot-go watch [--bot <name>] [--interval <seconds>] [--once] [--json] [--from-start]`
+
+- **Scope**: Polls the `MAIN` session transcript (via `ListGrokBotAgentSessions` / `EnsureSession`) of one bot (`--bot <name>`, resolved by name or ID) or all account bots (when `--bot` is omitted; pass `--include-team` to include team bots).
+- **Flags**:
+  - `--bot <name>`: Poll only the named bot (or agent ID).
+  - `--interval <seconds>`: Polling interval in seconds (default `30`).
+  - `--once`: Run a single poll cycle and exit `0` even when there are no new entries.
+  - `--json`: Emit one compact JSON object per line (`bot`, `agent_id`, `session_id`, `sender`, `role`, `entry_kind`, `text`, `seq`, `generation`, `entry_id`, `ts_ms`, `widget`) without truncating `text`.
+  - `--from-start`: On the first run for a `(bot, session)`, emit existing history before advancing the cursor (default behavior without `--from-start` initializes the cursor at the tail without flooding history).
+  - `--all`: Include entries with empty text (skipped by default).
+  - `--include-team`: Include team bots when `--bot` is omitted.
+- **Human output**: Emits `[bot] [sender] text` as one line per new entry, collapsing internal newlines and truncating `text` at 200 runes (`...`).
+- **Signals**: Handles `SIGINT` and `SIGTERM` cleanly, exiting `0` after persisting cursors for completed polls.
+
+#### Cursor State & Design
+
+- **State file**: `~/.config/grokbot-go/watch-state.json` (written atomically with mode `0600` in a `0700` directory).
+- **Keying**: Cursors are keyed per `(agent_id, session_id)` (`"<agent_id>::<session_id>"`).
+- **Cursor identity**: Uses `(generation, last_seq)` from `ListGrokBotTranscriptEntries` as the primary monotonic cursor, with `FetchTranscriptSince` paging backwards via `before_seq` (page size `100`) if more than 100 entries arrive between polls. `last_entry_id` and `last_ts_ms` are also recorded for diagnostics. If `generation` changes, `seq` resets are treated as a new stream rather than suppressed. For entries without a sequence number (`seq == 0`), `watch` falls back to `entry_id` or a SHA-256 content fingerprint tracked in a bounded `recent_keys` window.
 
 ## Ported RPCs & Transport
 

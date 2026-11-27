@@ -234,16 +234,16 @@ func (c *Client) ListTranscriptEntries(ctx context.Context, agentID, sessionID s
 			}
 		}
 	}
+	var fetchErr error
 	if len(omitted) > 0 {
-		blobs, err := c.fetchBlobs(ctx, omitted)
-		if err == nil {
-			for i := range page.Entries {
-				e := &page.Entries[i]
-				if e.BodyOmitted && e.BlobHash != "" {
-					if data, ok := blobs[e.BlobHash]; ok {
-						e.BodyRaw = data
-						e.BodyOmitted = false
-					}
+		var blobs map[string][]byte
+		blobs, fetchErr = c.fetchBlobs(ctx, omitted)
+		for i := range page.Entries {
+			e := &page.Entries[i]
+			if e.BodyOmitted && e.BlobHash != "" {
+				if data, ok := blobs[e.BlobHash]; ok {
+					e.BodyRaw = data
+					e.BodyOmitted = false
 				}
 			}
 		}
@@ -252,7 +252,77 @@ func (c *Client) ListTranscriptEntries(ctx context.Context, agentID, sessionID s
 	sort.SliceStable(page.Entries, func(i, j int) bool {
 		return page.Entries[i].Seq < page.Entries[j].Seq
 	})
+	if fetchErr != nil {
+		return page, fmt.Errorf("fetch omitted transcript bodies: %w", fetchErr)
+	}
 	return page, nil
+}
+
+// FetchTranscriptSince returns transcript entries in ascending Seq order,
+// paging backwards via BeforeSeq if more than one page of entries is needed
+// to reach afterSeq (within the same generation) or the start of history.
+func (c *Client) FetchTranscriptSince(ctx context.Context, agentID, sessionID string, prevGeneration uint32, afterSeq uint64, pageSize uint32, maxPages int) (TranscriptPage, error) {
+	if pageSize == 0 {
+		pageSize = 100
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	if maxPages <= 0 {
+		maxPages = 20
+	}
+
+	latest, err := c.ListTranscriptEntries(ctx, agentID, sessionID, pageSize, nil)
+	if err != nil {
+		return TranscriptPage{}, err
+	}
+	if len(latest.Entries) == 0 {
+		return latest, nil
+	}
+
+	sameGen := prevGeneration == latest.Generation
+	needOlder := func(earliestSeq uint64, gotLen int) bool {
+		if gotLen < int(pageSize) || earliestSeq <= 1 {
+			return false
+		}
+		if sameGen && afterSeq > 0 {
+			return earliestSeq > afterSeq+1
+		}
+		return true
+	}
+
+	combined := latest.Entries
+	earliestSeq := combined[0].Seq
+	lastLen := len(latest.Entries)
+
+	for pages := 1; pages < maxPages && needOlder(earliestSeq, lastLen); pages++ {
+		before := earliestSeq
+		older, err := c.ListTranscriptEntries(ctx, agentID, sessionID, pageSize, &before)
+		if err != nil {
+			return TranscriptPage{}, err
+		}
+		if len(older.Entries) == 0 || older.Generation != latest.Generation {
+			break
+		}
+		var prefix []TranscriptEntry
+		for _, e := range older.Entries {
+			if e.Seq < earliestSeq {
+				prefix = append(prefix, e)
+			}
+		}
+		if len(prefix) == 0 {
+			break
+		}
+		combined = append(prefix, combined...)
+		earliestSeq = prefix[0].Seq
+		lastLen = len(older.Entries)
+	}
+
+	sort.SliceStable(combined, func(i, j int) bool {
+		return combined[i].Seq < combined[j].Seq
+	})
+	latest.Entries = combined
+	return latest, nil
 }
 
 func (c *Client) fetchBlobs(ctx context.Context, relPaths []string) (map[string][]byte, error) {
@@ -271,27 +341,57 @@ func (c *Client) fetchBlobs(ctx context.Context, relPaths []string) (map[string]
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 60 * time.Second}
 	}
-	out := make(map[string][]byte, len(insts))
-	for _, inst := range insts {
+
+	out := make(map[string][]byte, len(relPaths))
+	seenInst := make(map[string]bool, len(relPaths))
+	var errs []error
+	for i, inst := range insts {
+		relPath := inst.RelPath
+		if relPath == "" && len(insts) == len(relPaths) {
+			relPath = relPaths[i]
+		}
+		if relPath == "" {
+			errs = append(errs, errors.New("presign response missing rel_path"))
+			continue
+		}
+		seenInst[relPath] = true
+		if _, done := out[relPath]; done {
+			continue
+		}
+		if strings.TrimSpace(inst.URL) == "" {
+			errs = append(errs, fmt.Errorf("presign blob %s: empty URL", relPath))
+			continue
+		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, inst.URL, nil)
 		if err != nil {
-			return nil, err
+			errs = append(errs, fmt.Errorf("presign blob %s: %w", relPath, err))
+			continue
 		}
 		resp, err := httpClient.Do(req)
 		if err != nil {
-			return nil, err
+			errs = append(errs, fmt.Errorf("fetch blob %s: %w", relPath, err))
+			continue
 		}
 		data, readErr := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if readErr != nil {
-			return nil, readErr
+			errs = append(errs, fmt.Errorf("read blob %s: %w", relPath, readErr))
+			continue
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("fetch blob %s: HTTP %d", inst.RelPath, resp.StatusCode)
+			errs = append(errs, fmt.Errorf("fetch blob %s: HTTP %d", relPath, resp.StatusCode))
+			continue
 		}
-		out[inst.RelPath] = data
+		out[relPath] = data
 	}
-	return out, nil
+
+	for _, rp := range relPaths {
+		if !seenInst[rp] {
+			errs = append(errs, fmt.Errorf("presign blob %s: missing read instruction", rp))
+		}
+	}
+
+	return out, errors.Join(errs...)
 }
 
 // PublicEntry is the normalized view of a transcript entry, matching grokbot_mcp/serialize.py.
@@ -319,12 +419,12 @@ func ExtractPublicEntry(e TranscriptEntry) PublicEntry {
 			var obj map[string]any
 			if err := json.Unmarshal([]byte(raw), &obj); err == nil && obj != nil {
 				out.TsMs = extractTsMs(obj)
-				out.Text = firstNonEmptyString(obj, "text", "content", "prompt")
+				out.Text = extractTextField(obj, "text", "content", "prompt")
 				out.Role = firstNonEmptyString(obj, "role", "author", "from")
 
 				if msg, ok := obj["message"].(map[string]any); ok {
 					if out.Text == "" {
-						out.Text = firstNonEmptyString(msg, "content", "text")
+						out.Text = extractTextField(msg, "content", "text")
 					}
 					if out.Role == "" {
 						out.Role = firstNonEmptyString(msg, "role", "author", "from")
@@ -371,7 +471,11 @@ func ExtractPublicEntry(e TranscriptEntry) PublicEntry {
 			out.Text = raw
 		}
 	} else if e.BodyOmitted {
-		out.Text = "[omitted body: " + e.BlobHash + "]"
+		if e.BlobHash != "" {
+			out.Text = "[omitted body: " + e.BlobHash + "]"
+		} else {
+			out.Text = "[omitted body]"
+		}
 	}
 
 	if out.Role == "" {
@@ -393,6 +497,35 @@ func firstNonEmptyString(m map[string]any, keys ...string) string {
 	for _, k := range keys {
 		if s, ok := m[k].(string); ok && s != "" {
 			return s
+		}
+	}
+	return ""
+}
+
+func extractTextField(m map[string]any, keys ...string) string {
+	if s := firstNonEmptyString(m, keys...); s != "" {
+		return s
+	}
+	for _, k := range keys {
+		parts, ok := m[k].([]any)
+		if !ok {
+			continue
+		}
+		var chunks []string
+		for _, item := range parts {
+			switch p := item.(type) {
+			case string:
+				if p != "" {
+					chunks = append(chunks, p)
+				}
+			case map[string]any:
+				if t := firstNonEmptyString(p, "text", "content"); t != "" {
+					chunks = append(chunks, t)
+				}
+			}
+		}
+		if len(chunks) > 0 {
+			return strings.Join(chunks, "\n")
 		}
 	}
 	return ""
