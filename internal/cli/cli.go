@@ -36,8 +36,16 @@ type Options struct {
 	PollTimeout    time.Duration
 	PollEvery      time.Duration
 	Now            func() time.Time
+	Stdin          io.Reader
 	Stdout         io.Writer
 	Stderr         io.Writer
+}
+
+func (o *Options) stdin() io.Reader {
+	if o.Stdin != nil {
+		return o.Stdin
+	}
+	return os.Stdin
 }
 
 func (o *Options) stdout() io.Writer {
@@ -198,6 +206,10 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runBots(ctx, rest[1:], opts)
 	case "send":
 		return runSend(ctx, rest[1:], opts)
+	case "post":
+		return runPost(ctx, rest[1:], opts)
+	case "inbox":
+		return runInbox(ctx, rest[1:], opts)
 	case "thread":
 		return runThread(ctx, rest[1:], opts)
 	case "watch":
@@ -225,7 +237,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent":
 		return true
 	default:
 		return false
@@ -243,6 +255,8 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  login                         Sign in via Cursor PKCE browser flow")
 	fmt.Fprintln(w, "  bots                          List account bots (name + id)")
 	fmt.Fprintln(w, "  send [<bot-name>] <message>   Send a message to a bot (fire-and-forget; defaults to main agent)")
+	fmt.Fprintln(w, "  post [--url <base>] [--token <t>] [--sender <name>] <text...>   Post a message to the CLI inbox (sender side; prints the message id)")
+	fmt.Fprintln(w, "  inbox [--url <base>] [--token <t>] [--state <path>] [--ack <id>] [--json]   Fetch inbox messages as JSON lines, or ack a message id")
 	fmt.Fprintln(w, "  thread [<bot-name>]           Print recent messages in a bot's thread (defaults to main agent)")
 	fmt.Fprintln(w, "  watch                         Poll or stream bot transcripts for new messages")
 	fmt.Fprintln(w, "  room <subcommand>             Manage and message shared rooms (create, list, send, thread)")
