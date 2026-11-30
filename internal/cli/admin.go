@@ -12,7 +12,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"gbot-go/internal/grokbot"
+	"agent-bridge/internal/grokbot"
 )
 
 type boolFlagger interface {

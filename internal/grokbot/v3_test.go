@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/connect"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/connect"
+	"agent-bridge/internal/wire"
 )
 
 func newTestClient(srv *httptest.Server) *Client {

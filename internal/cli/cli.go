@@ -13,9 +13,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/connect"
-	"gbot-go/internal/grokbot"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/connect"
+	"agent-bridge/internal/grokbot"
 )
 
 // Options configures CLI execution (overrideable for testing).

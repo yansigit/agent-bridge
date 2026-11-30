@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/wire"
 )
 
 // RPC method names for agent creation on aiserver.v1.GrokBotService.

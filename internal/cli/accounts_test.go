@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/wire"
 )
 
 func makeTestJWT(exp int64, claims map[string]any) string {

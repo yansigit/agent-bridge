@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"testing"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 func TestProbeCreateMatrixAndWirePresence(t *testing.T) {

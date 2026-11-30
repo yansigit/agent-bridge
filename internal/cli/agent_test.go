@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/grokbot"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/grokbot"
+	"agent-bridge/internal/wire"
 )
 
 func TestCLIAgentCreate(t *testing.T) {

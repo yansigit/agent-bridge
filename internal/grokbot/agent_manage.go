@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 // DeleteAgentRequest maps to aiserver.v1.DeleteGrokBotAgentRequest.

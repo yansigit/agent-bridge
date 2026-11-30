@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/connect"
-	"gbot-go/internal/grokbot"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/connect"
+	"agent-bridge/internal/grokbot"
+	"agent-bridge/internal/wire"
 )
 
 func TestCLILoginCommand(t *testing.T) {

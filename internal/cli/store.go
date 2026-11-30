@@ -9,7 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"gbot-go/internal/grokbot"
+	"agent-bridge/internal/grokbot"
 )
 
 func printStoreUsage(w io.Writer) {

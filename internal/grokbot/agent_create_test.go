@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 func TestCreateTemporalAgent(t *testing.T) {

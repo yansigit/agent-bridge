@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"gbot-go/internal/connect"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/connect"
+	"agent-bridge/internal/wire"
 )
 
 func encodeTestRoomAgent(id, agentID, name, viewerSessionID string, members []string) []byte {

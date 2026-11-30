@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/connect"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/connect"
 )
 
 // RefusalError is returned when the Grok Bot harness refuses a send.

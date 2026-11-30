@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"gbot-go/internal/auth"
+	"agent-bridge/internal/auth"
 )
 
 const (

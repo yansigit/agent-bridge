@@ -12,8 +12,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"gbot-go/internal/connect"
-	"gbot-go/internal/grokbot"
+	"agent-bridge/internal/connect"
+	"agent-bridge/internal/grokbot"
 )
 
 func writeJSON(w io.Writer, v any) {

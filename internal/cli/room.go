@@ -12,8 +12,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/grokbot"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/grokbot"
 )
 
 // DefaultRoomsPath returns ~/.config/grokbot-go/rooms.json.

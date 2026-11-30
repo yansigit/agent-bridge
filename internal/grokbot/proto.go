@@ -5,7 +5,7 @@ package grokbot
 import (
 	"strconv"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 const ServiceGrokBot = "aiserver.v1.GrokBotService"

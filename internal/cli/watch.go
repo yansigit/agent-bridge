@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/grokbot"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/grokbot"
 )
 
 const (

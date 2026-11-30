@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/connect"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/connect"
 )
 
 // CreateProbeVariant defines a single request configuration in the create-probe matrix.

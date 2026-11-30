@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"gbot-go/internal/auth"
+	"agent-bridge/internal/auth"
 )
 
 type countingAuth struct {

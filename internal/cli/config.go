@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"gbot-go/internal/auth"
+	"agent-bridge/internal/auth"
 )
 
 const configFileName = "config.json"

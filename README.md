@@ -1,4 +1,17 @@
-# gbot-go
+# agent-bridge
+
+> **Renamed and merged (2026-11-29).** This repo was `gbot-go`; it now also
+> contains the former `muse-cli` as the `muse` command group. One binary:
+>
+> - `agent-bridge gbot <command>` — the Grok Bot toolset below (formerly `gbot-go`)
+> - `agent-bridge muse <command>` — post into Muse (muse.ai) chats from the
+>   shell: `status|login|chats|open|read|send` (see `internal/muse`)
+>
+> Invoked under the name `gbot-go` or `muse-cli` (e.g. via symlink), the
+> binary routes to the matching group, so existing scripts keep working.
+> Build: `go build -o agent-bridge .`
+
+# gbot-go (the `gbot` group)
 
 Go CLI client for **Grok Bot** cloud agents (`https://api2.cursor.sh`), porting the messaging core wire protocol from `grokbot-client` (`0.51.0` schema) and `grokbot-mcp` using only the Go standard library.
 

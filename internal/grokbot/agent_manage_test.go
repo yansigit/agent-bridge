@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 func encodeRichAgent(id, legacyID, agentID, name, desc, title, avatarShape, avatarColor, harness string) []byte {

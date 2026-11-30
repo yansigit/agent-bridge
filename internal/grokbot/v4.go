@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gbot-go/internal/auth"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/auth"
+	"agent-bridge/internal/wire"
 )
 
 // Enum constants for WatchGrokBotTranscripts frames from aiserver/v1/types.proto.

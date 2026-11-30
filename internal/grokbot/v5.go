@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 // Enum constants from aiserver/v1/types.proto and agent/v1/types.proto.

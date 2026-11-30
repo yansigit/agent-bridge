@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"gbot-go/internal/connect"
-	"gbot-go/internal/grokbot"
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/connect"
+	"agent-bridge/internal/grokbot"
+	"agent-bridge/internal/wire"
 )
 
 func encodeTestRoom(id, agentID, name, viewerSessionID string, members []string) []byte {

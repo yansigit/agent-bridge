@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"gbot-go/internal/wire"
+	"agent-bridge/internal/wire"
 )
 
 func encodeStringMapEntry(k, v string) []byte {
