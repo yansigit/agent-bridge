@@ -90,7 +90,9 @@ func printAdminUsage(w io.Writer) {
 	fmt.Fprintln(w, "  automations [<bot>|--account] List agent or account automations")
 	fmt.Fprintln(w, "  automations delete <bot> <automation-id> [--time-zone <tz>]")
 	fmt.Fprintln(w, "  automations enable|disable <bot> <automation-id> [--time-zone <tz>]")
-	fmt.Fprintln(w, "  skills <bot>                  List agent skills (also: skills add/remove)")
+	fmt.Fprintln(w, "  skills <bot>                  List agent skills (also: skills add/remove/update)")
+	fmt.Fprintln(w, "  skills publish-snapshot --fingerprint <hex>   Publish a user skills snapshot")
+	fmt.Fprintln(w, "  skills invalidate-cache       Invalidate the user skills cache")
 	fmt.Fprintln(w, "  secrets [<bot>]               List secret names/metadata (never prints values)")
 	fmt.Fprintln(w, "  secrets put [<bot>] --name <name> (--value-stdin | --value-file <path>) [--description <text>]")
 	fmt.Fprintln(w, "  secrets delete [<bot>] --name <name>")
@@ -499,6 +501,9 @@ func runAdminSkills(ctx context.Context, args []string, opts Options) int {
 			fmt.Fprintln(out, "  gbot-go admin skills [list] [--bot <name>] [--json] [<bot>]")
 			fmt.Fprintln(out, "  gbot-go admin skills add [--bot <name>] (--content <text> | --file <path>) [--description <text>] [--json] [<bot>] <name> [<content>]")
 			fmt.Fprintln(out, "  gbot-go admin skills remove [--bot <name>] [--json] [<bot>] <name>")
+			fmt.Fprintln(out, "  gbot-go admin skills update [--bot <name>] --name <skill> [--description <text>] (--content <text> | --content-file <path>) [--json] <bot>")
+			fmt.Fprintln(out, "  gbot-go admin skills publish-snapshot --fingerprint <hex> [--json]")
+			fmt.Fprintln(out, "  gbot-go admin skills invalidate-cache [--json]")
 			return 0
 		case "list":
 			return runAdminSkillsList(ctx, args[1:], opts)
@@ -506,6 +511,12 @@ func runAdminSkills(ctx context.Context, args []string, opts Options) int {
 			return runAdminSkillsAdd(ctx, args[1:], opts)
 		case "remove":
 			return runAdminSkillsRemove(ctx, args[1:], opts)
+		case "update":
+			return runAdminSkillsUpdate(ctx, args[1:], opts)
+		case "publish-snapshot":
+			return runAdminSkillsPublishSnapshot(ctx, args[1:], opts)
+		case "invalidate-cache":
+			return runAdminSkillsInvalidateCache(ctx, args[1:], opts)
 		}
 	}
 	return runAdminSkillsList(ctx, args, opts)
