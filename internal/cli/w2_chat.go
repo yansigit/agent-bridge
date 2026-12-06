@@ -20,6 +20,8 @@ func printChatUsage(w io.Writer) {
 	fmt.Fprintln(w, "  interrupt <bot> [--reason <text>] [--session <id>] [--json]")
 	fmt.Fprintln(w, "  draft-send <bot> <entry-id> (--email-file <json> | --slack-file <json>) [--session <id>] [--json]")
 	fmt.Fprintln(w, "  draft-discard <bot> <entry-id> [--session <id>] [--json]")
+	fmt.Fprintln(w, "  attach-upload <bot> <local-file> [--name <file-name>] [--session <id>] [--chunk-size N] [--json]")
+	fmt.Fprintln(w, "  attach-read <path> [--session <id>] [--chunk-size N] [-o <local-file>] [--json]")
 }
 
 func runChat(ctx context.Context, args []string, opts Options) int {
@@ -39,6 +41,10 @@ func runChat(ctx context.Context, args []string, opts Options) int {
 		return runChatDraftSend(ctx, args[1:], opts)
 	case "draft-discard":
 		return runChatDraftDiscard(ctx, args[1:], opts)
+	case "attach-upload":
+		return runChatAttachUpload(ctx, args[1:], opts)
+	case "attach-read":
+		return runChatAttachRead(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown chat subcommand %q\n\n", args[0])
 		printChatUsage(opts.stderr())

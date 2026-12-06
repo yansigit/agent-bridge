@@ -277,7 +277,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  usage <subcommand>            Show Grok Bot usage and billing (sand, plan, cycle, events, daily, limit)")
 	fmt.Fprintln(w, "  me [--team-id N] [--mobile] [--json]   Show the signed-in account identity (email, ids, team)")
 	fmt.Fprintln(w, "  widget <subcommand>           Respond to, dismiss, or submit secrets for bot widgets (respond, dismiss, submit-secret)")
-	fmt.Fprintln(w, "  chat <subcommand>             React to messages, interrupt runs, and send or discard drafts (react, interrupt, draft-send, draft-discard)")
+	fmt.Fprintln(w, "  chat <subcommand>             React to messages, interrupt runs, manage drafts, and upload/read attachments (react, interrupt, draft-send, draft-discard, attach-upload, attach-read)")
 }
 
 func runAccounts(args []string, opts Options) int {
