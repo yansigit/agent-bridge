@@ -246,6 +246,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runSettings(ctx, rest[1:], opts)
 	case "slack":
 		return runSlack(ctx, rest[1:], opts)
+	case "onepassword":
+		return runOnePassword(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -255,7 +257,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword":
 		return true
 	default:
 		return false
@@ -293,6 +295,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  template <subcommand>         Create, delete, and inspect templates (create, delete, visibility, activate-version, version, for-agent, export-policy, public, import-details, create-agent)")
 	fmt.Fprintln(w, "  settings <subcommand>         Get or update user MCP and runtime settings (mcp get, mcp set, runtime update)")
 	fmt.Fprintln(w, "  slack <subcommand>            Manage the Slack app for a bot (state, connect, install, reinstall, uninstall)")
+	fmt.Fprintln(w, "  onepassword <subcommand>      Manage 1Password connections (state, begin, complete, sync, delete)")
 }
 
 func runAccounts(args []string, opts Options) int {
