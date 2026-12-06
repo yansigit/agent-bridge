@@ -16,6 +16,7 @@ func printUsageUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Subcommands:")
 	fmt.Fprintln(w, "  sand    Show sand usage status (percent used, period, reset time, plan labels)")
+	fmt.Fprintln(w, "  plan    Show current period usage (billing cycle, spend amounts, limits)")
 }
 
 func runUsage(ctx context.Context, args []string, opts Options) int {
@@ -29,6 +30,8 @@ func runUsage(ctx context.Context, args []string, opts Options) int {
 		return 0
 	case "sand":
 		return runUsageSand(ctx, args[1:], opts)
+	case "plan":
+		return runUsagePlan(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown usage subcommand %q\n\n", args[0])
 		printUsageUsage(opts.stderr())
@@ -90,5 +93,91 @@ func runUsageSand(ctx context.Context, args []string, opts Options) int {
 	fmt.Fprintf(out, "has_available_usage: %t\n", status.HasAvailableUsage)
 	fmt.Fprintf(out, "has_non_zero_included_limit: %t\n", status.HasNonZeroIncludedLimit)
 	fmt.Fprintf(out, "available_banked_reset_count: %d\n", status.AvailableBankedResetCount)
+	return 0
+}
+
+// formatCentsUSD renders a cents amount as a dollar string like "$12.34".
+func formatCentsUSD(c int32) string {
+	sign := ""
+	if c < 0 {
+		sign = "-"
+		c = -c
+	}
+	return fmt.Sprintf("%s$%d.%02d", sign, c/100, c%100)
+}
+
+func formatCycleTime(ms int64) string {
+	if ms == 0 {
+		return "n/a"
+	}
+	return time.UnixMilli(ms).Local().Format(time.RFC3339)
+}
+
+func runUsagePlan(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("usage plan", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	teamIDFlag := fs.Int("team-id", 0, "Team ID")
+	includePooledFlag := fs.Bool("include-pooled", false, "Include pooled usage")
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go usage plan [--team-id N] [--include-pooled] [--json]")
+		return 2
+	}
+
+	var setFlags = make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		setFlags[f.Name] = true
+	})
+
+	var req dashboard.CurrentPeriodUsageRequest
+	if setFlags["team-id"] {
+		v := int32(*teamIDFlag)
+		req.TeamID = &v
+	}
+	if setFlags["include-pooled"] {
+		v := *includePooledFlag
+		req.IncludePooledUsage = &v
+	}
+
+	gb, err := opts.client()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	client := dashboard.NewClient(gb.RPC)
+
+	usage, err := client.GetCurrentPeriodUsage(ctx, req)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), usage)
+		return 0
+	}
+
+	out := opts.stdout()
+	fmt.Fprintf(out, "billing_cycle_start: %s\n", formatCycleTime(usage.BillingCycleStart))
+	fmt.Fprintf(out, "billing_cycle_end: %s\n", formatCycleTime(usage.BillingCycleEnd))
+	pu := usage.PlanUsage
+	if pu != nil {
+		fmt.Fprintf(out, "total_spend: %s\n", formatCentsUSD(pu.TotalSpend))
+		fmt.Fprintf(out, "included_spend: %s\n", formatCentsUSD(pu.IncludedSpend))
+		fmt.Fprintf(out, "bonus_spend: %s\n", formatCentsUSD(pu.BonusSpend))
+		fmt.Fprintf(out, "remaining: %s\n", formatCentsUSD(pu.Remaining))
+		fmt.Fprintf(out, "limit: %s\n", formatCentsUSD(pu.Limit))
+		fmt.Fprintf(out, "total_percent_used: %s\n", formatUsagePercent(pu.TotalPercentUsed))
+		fmt.Fprintf(out, "auto_percent_used: %s\n", formatUsagePercent(pu.AutoPercentUsed))
+		fmt.Fprintf(out, "api_percent_used: %s\n", formatUsagePercent(pu.APIPercentUsed))
+	} else {
+		fmt.Fprintln(out, "plan_usage: n/a")
+	}
+	if usage.DisplayMessage != "" {
+		fmt.Fprintf(out, "display_message: %s\n", usage.DisplayMessage)
+	}
 	return 0
 }
