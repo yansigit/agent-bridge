@@ -232,6 +232,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runUsage(ctx, rest[1:], opts)
 	case "team":
 		return runTeam(ctx, rest[1:], opts)
+	case "machine":
+		return runMachine(ctx, rest[1:], opts)
 	case "me":
 		return runMe(ctx, rest[1:], opts)
 	case "widget":
@@ -247,7 +249,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "me", "widget", "chat":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat":
 		return true
 	default:
 		return false
@@ -278,6 +280,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  agent <subcommand>            Create and manage GrokBot agents (create, probe-create, update, delete, main, sessions)")
 	fmt.Fprintln(w, "  usage <subcommand>            Show Grok Bot usage and billing (sand, plan, cycle, events, daily, limit)")
 	fmt.Fprintln(w, "  team <subcommand>             List teams and team members (list, members)")
+	fmt.Fprintln(w, "  machine <subcommand>          List sand machines and manage access, labels, and messages (list, access, trial, label, messages)")
 	fmt.Fprintln(w, "  me [--team-id N] [--mobile] [--json]   Show the signed-in account identity (email, ids, team)")
 	fmt.Fprintln(w, "  widget <subcommand>           Respond to, dismiss, or submit secrets for bot widgets (respond, dismiss, submit-secret)")
 	fmt.Fprintln(w, "  chat <subcommand>             React to messages, interrupt runs, manage drafts, and upload/read attachments (react, interrupt, draft-send, draft-discard, attach-upload, attach-read)")
