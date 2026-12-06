@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"strings"
 	"text/tabwriter"
+	"time"
 
+	"agent-bridge/internal/auth"
 	"agent-bridge/internal/grokbot"
 )
 
@@ -22,6 +25,7 @@ func printComputersUsage(w io.Writer) {
 	fmt.Fprintln(w, "  poll <machine-id> (--credential-stdin | --credential-file <path>) [--ack id,id] [--limit N] [--json]")
 	fmt.Fprintln(w, "  submit <machine-id> (--credential-stdin | --credential-file <path>) --frames-file <json> [--json]")
 	fmt.Fprintln(w, "  cancel <machine-id> <request-id> [--json]")
+	fmt.Fprintln(w, "  open <machine-id> (--exec-json <server_message_json> | --download <path> | --cancel) [--request-id <id>] [--idempotency-key <key>] [--timeout <duration>] [--json]")
 }
 
 // readComputerCredential reads a secret credential from stdin or a file. It
@@ -365,5 +369,160 @@ func runComputersCancel(ctx context.Context, args []string, opts Options) int {
 		return 0
 	}
 	fmt.Fprintf(opts.stdout(), "cancelled request %s\n", requestID)
+	return 0
+}
+
+func shortenComputerText(s string, max int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= max {
+		return string(r)
+	}
+	return string(r[:max]) + "..."
+}
+
+// printComputerResponseFrame prints one human-readable line per streamed frame.
+// File payloads are never printed, only their byte count, sequence, and last flag.
+func printComputerResponseFrame(w io.Writer, f grokbot.ComputerResponseFrame) {
+	switch f.Kind {
+	case grokbot.ComputerKindFile:
+		if f.File != nil {
+			fmt.Fprintf(w, "%s request_id=%s bytes=%d seq=%d last=%t\n", f.Kind, f.RequestID, len(f.File.Data), f.File.Seq, f.File.Last)
+			return
+		}
+	case grokbot.ComputerKindFileError:
+		if f.FileError != nil {
+			fmt.Fprintf(w, "%s request_id=%s error=%s\n", f.Kind, f.RequestID, f.FileError.Error)
+			return
+		}
+	case grokbot.ComputerKindMessagesError:
+		if f.MessagesError != nil {
+			fmt.Fprintf(w, "%s request_id=%s error=%s\n", f.Kind, f.RequestID, f.MessagesError.Error)
+			return
+		}
+	case grokbot.ComputerKindMessagesResult:
+		if f.MessagesResult != nil {
+			fmt.Fprintf(w, "%s request_id=%s result=%s\n", f.Kind, f.RequestID, shortenComputerText(f.MessagesResult.ResultJSON, 120))
+			return
+		}
+	case grokbot.ComputerKindMessagesConsentResult:
+		if f.MessagesConsentResult != nil {
+			reason := ""
+			if f.MessagesConsentResult.Reason != nil {
+				reason = shortenComputerText(*f.MessagesConsentResult.Reason, 120)
+			}
+			fmt.Fprintf(w, "%s request_id=%s verdict=%d reason=%s\n", f.Kind, f.RequestID, f.MessagesConsentResult.Verdict, reason)
+			return
+		}
+	case grokbot.ComputerKindClient:
+		if f.Client != nil {
+			fmt.Fprintf(w, "%s request_id=%s message=%s\n", f.Kind, f.RequestID, shortenComputerText(f.Client.MessageJSON, 120))
+			return
+		}
+	case grokbot.ComputerKindControl:
+		if f.Control != nil {
+			fmt.Fprintf(w, "%s request_id=%s message=%s\n", f.Kind, f.RequestID, shortenComputerText(f.Control.MessageJSON, 120))
+			return
+		}
+	case grokbot.ComputerKindMessagesAccepted:
+		fmt.Fprintf(w, "%s request_id=%s\n", f.Kind, f.RequestID)
+		return
+	}
+	fmt.Fprintf(w, "%s request_id=%s\n", f.Kind, f.RequestID)
+}
+
+func runComputersOpen(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("computers open", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	execJSON := fs.String("exec-json", "", "Server message JSON for an exec request")
+	downloadPath := fs.String("download", "", "Path to download from the machine")
+	cancelFlag := fs.Bool("cancel", false, "Cancel an in-flight request")
+	requestIDFlag := fs.String("request-id", "", "Request ID (generated when omitted)")
+	idempotencyFlag := fs.String("idempotency-key", "", "Idempotency key (generated when omitted)")
+	timeoutFlag := fs.Duration("timeout", 60*time.Second, "Maximum time to listen for response frames")
+	jsonOut := fs.Bool("json", false, "Emit one JSON object per line")
+	pos, err := parseInterspersedFlags(fs, args)
+	if err != nil {
+		return 2
+	}
+	if len(pos) != 1 || strings.TrimSpace(pos[0]) == "" {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go computers open <machine-id> (--exec-json <json> | --download <path> | --cancel) [--request-id <id>] [--idempotency-key <key>] [--timeout <duration>] [--json]")
+		return 2
+	}
+	machineID := strings.TrimSpace(pos[0])
+
+	execValue := strings.TrimSpace(*execJSON)
+	downloadValue := strings.TrimSpace(*downloadPath)
+	selected := 0
+	if *execJSON != "" {
+		selected++
+	}
+	if *downloadPath != "" {
+		selected++
+	}
+	if *cancelFlag {
+		selected++
+	}
+	if selected != 1 {
+		fmt.Fprintln(opts.stderr(), "error: specify exactly one of --exec-json, --download, or --cancel")
+		return 2
+	}
+	if *cancelFlag && (*execJSON != "" || *downloadPath != "") {
+		fmt.Fprintln(opts.stderr(), "error: --cancel cannot be combined with --exec-json or --download")
+		return 2
+	}
+	if *timeoutFlag <= 0 {
+		fmt.Fprintln(opts.stderr(), "error: --timeout must be greater than zero")
+		return 2
+	}
+
+	requestID := strings.TrimSpace(*requestIDFlag)
+	if requestID == "" {
+		requestID, err = auth.NewUUIDv4()
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+			return 1
+		}
+	}
+
+	// Only exec/download/cancel are exposed here. The client constructors leave
+	// authorized_by_standing / authorized_by_approval false, and the CLI
+	// deliberately offers no flag to set them.
+	var frame grokbot.ComputerRequestFrame
+	switch {
+	case *cancelFlag:
+		frame = grokbot.NewCancelFrame(requestID)
+	case downloadValue != "":
+		frame = grokbot.NewDownloadFrame(requestID, downloadValue)
+	default:
+		frame = grokbot.NewExecFrame(requestID, execValue)
+	}
+
+	client, err := opts.client()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	streamCtx, cancel := context.WithTimeout(ctx, *timeoutFlag)
+	defer cancel()
+
+	var enc *json.Encoder
+	if *jsonOut {
+		enc = json.NewEncoder(opts.stdout())
+	}
+	listenErr := client.OpenComputerRequest(streamCtx, machineID, frame, strings.TrimSpace(*idempotencyFlag), func(f grokbot.ComputerResponseFrame) error {
+		if enc != nil {
+			return enc.Encode(f)
+		}
+		printComputerResponseFrame(opts.stdout(), f)
+		return nil
+	})
+	if listenErr != nil {
+		if errors.Is(listenErr, context.DeadlineExceeded) && ctx.Err() == nil {
+			return 0
+		}
+		fmt.Fprintf(opts.stderr(), "error: %v\n", listenErr)
+		return 1
+	}
 	return 0
 }

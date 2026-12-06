@@ -565,6 +565,12 @@ func TestComputerRPCValidation(t *testing.T) {
 		{"cancel missing request", func() error {
 			return c.CancelComputerRequest(ctx, "machine", "")
 		}},
+		{"open missing machine", func() error {
+			return c.OpenComputerRequest(ctx, "", NewCancelFrame("req"), "", nil)
+		}},
+		{"open missing request", func() error {
+			return c.OpenComputerRequest(ctx, "machine", ComputerRequestFrame{}, "", nil)
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -578,4 +584,183 @@ func TestComputerRPCValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestComputerRequestFrameConstructors(t *testing.T) {
+	execInner := wire.AppendStringField(nil, 1, `{"argv":["ls"]}`)
+	execFrame := wire.AppendStringField(nil, 1, "req-1")
+	execFrame = wire.AppendBytesField(execFrame, 2, execInner)
+
+	downloadInner := wire.AppendStringField(nil, 1, "/tmp/a")
+	downloadFrame := wire.AppendStringField(nil, 1, "req-2")
+	downloadFrame = wire.AppendBytesField(downloadFrame, 4, downloadInner)
+
+	cancelFrame := wire.AppendOptionalBytesField(wire.AppendStringField(nil, 1, "req-3"), 6, nil)
+
+	cases := []struct {
+		name  string
+		frame ComputerRequestFrame
+		want  []byte
+	}{
+		{"exec", NewExecFrame("req-1", `{"argv":["ls"]}`), execFrame},
+		{"download", NewDownloadFrame("req-2", "/tmp/a"), downloadFrame},
+		{"cancel", NewCancelFrame("req-3"), cancelFrame},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := marshalGrokBotUserComputerRequestFrame(tc.frame)
+			if !bytes.Equal(got, tc.want) {
+				t.Fatalf("unexpected bytes: got %x want %x", got, tc.want)
+			}
+			switch tc.name {
+			case "exec":
+				if tc.frame.Exec == nil || tc.frame.Exec.AuthorizedByStanding || tc.frame.Exec.AuthorizedByApproval || tc.frame.Exec.ApprovalID != nil {
+					t.Fatalf("exec authorization flags must stay unset: %+v", tc.frame.Exec)
+				}
+			case "download":
+				if tc.frame.Download == nil || tc.frame.Download.AuthorizedByStanding || tc.frame.Download.AuthorizedByApproval || tc.frame.Download.ApprovalID != nil {
+					t.Fatalf("download authorization flags must stay unset: %+v", tc.frame.Download)
+				}
+			}
+		})
+	}
+}
+
+func TestOpenComputerRequestRPC(t *testing.T) {
+	method := "OpenGrokBotUserComputerRequest"
+	requestFrame := NewExecFrame("req-1", `{"argv":["ls"]}`)
+
+	execInner := wire.AppendStringField(nil, 1, `{"argv":["ls"]}`)
+	requestFrameBytes := wire.AppendStringField(nil, 1, "req-1")
+	requestFrameBytes = wire.AppendBytesField(requestFrameBytes, 2, execInner)
+	wantReq := wire.AppendStringField(nil, 1, "machine-1")
+	wantReq = wire.AppendBytesField(wantReq, 2, requestFrameBytes)
+	wantReq = wire.AppendStringField(wantReq, 3, "idem-1")
+
+	t.Run("request_and_streaming_frames", func(t *testing.T) {
+		fileInner := wire.AppendBytesField(nil, 1, []byte("hello"))
+		fileInner = wire.AppendUint32Field(fileInner, 2, 2)
+		fileInner = wire.AppendBoolField(fileInner, 3, true)
+		fileFrame := wire.AppendStringField(nil, 1, "req-1")
+		fileFrame = wire.AppendBytesField(fileFrame, 4, fileInner)
+
+		controlInner := wire.AppendStringField(nil, 1, "ctl")
+		controlFrame := wire.AppendStringField(nil, 1, "req-1")
+		controlFrame = wire.AppendBytesField(controlFrame, 3, controlInner)
+
+		consentInner := wire.AppendUint32Field(nil, 1, ComputerConsentAsk)
+		consentInner = wire.AppendOptionalStringField(consentInner, 2, "why")
+		consentFrame := wire.AppendStringField(nil, 1, "req-1")
+		consentFrame = wire.AppendBytesField(consentFrame, 8, consentInner)
+
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/"+ServiceGrokBot+"/"+method {
+				t.Errorf("unexpected path: %s", r.URL.Path)
+			}
+			body, _ := io.ReadAll(r.Body)
+			var dec connect.FrameDecoder
+			frames := dec.Feed(body)
+			if len(frames) != 1 {
+				t.Fatalf("expected 1 request frame, got %d", len(frames))
+			}
+			if !bytes.Equal(frames[0].Payload, wantReq) {
+				t.Errorf("unexpected request bytes: got %x want %x", frames[0].Payload, wantReq)
+			}
+			w.WriteHeader(http.StatusOK)
+			for _, payload := range [][]byte{fileFrame, controlFrame, consentFrame} {
+				_, _ = w.Write(connect.EncodeFrame(payload, 0))
+			}
+			_, _ = w.Write(connect.EncodeFrame([]byte(`{}`), connect.FlagTrailer))
+		}))
+		defer srv.Close()
+
+		var got []ComputerResponseFrame
+		err := newTestClient(srv).OpenComputerRequest(context.Background(), "machine-1", requestFrame, "idem-1", func(f ComputerResponseFrame) error {
+			got = append(got, f)
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("OpenComputerRequest: %v", err)
+		}
+		if len(got) != 3 {
+			t.Fatalf("expected 3 frames, got %d", len(got))
+		}
+		if got[0].Kind != ComputerKindFile || got[0].File == nil || !bytes.Equal(got[0].File.Data, []byte("hello")) || got[0].File.Seq != 2 || !got[0].File.Last {
+			t.Fatalf("unexpected file frame: %+v", got[0])
+		}
+		if got[1].Kind != ComputerKindControl || got[1].Control == nil || got[1].Control.MessageJSON != "ctl" || got[1].Control.CwdState != nil {
+			t.Fatalf("unexpected control frame (optional cwd should be absent): %+v", got[1])
+		}
+		if got[2].Kind != ComputerKindMessagesConsentResult || got[2].MessagesConsentResult == nil ||
+			got[2].MessagesConsentResult.Verdict != ComputerConsentAsk ||
+			got[2].MessagesConsentResult.Reason == nil || *got[2].MessagesConsentResult.Reason != "why" {
+			t.Fatalf("unexpected consent frame: %+v", got[2])
+		}
+	})
+
+	t.Run("generates_idempotency_key_when_absent", func(t *testing.T) {
+		var gotKey string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			var dec connect.FrameDecoder
+			frames := dec.Feed(body)
+			if len(frames) != 1 {
+				t.Fatalf("expected 1 request frame, got %d", len(frames))
+			}
+			_ = wire.Decode(frames[0].Payload, func(f wire.Field) error {
+				if f.Num == 3 {
+					gotKey = string(f.Bytes)
+				}
+				return nil
+			})
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(connect.EncodeFrame([]byte(`{}`), connect.FlagTrailer))
+		}))
+		defer srv.Close()
+
+		err := newTestClient(srv).OpenComputerRequest(context.Background(), "machine-1", requestFrame, "", nil)
+		if err != nil {
+			t.Fatalf("OpenComputerRequest: %v", err)
+		}
+		if gotKey == "" || len(gotKey) != 36 {
+			t.Fatalf("expected generated UUID idempotency key, got %q", gotKey)
+		}
+	})
+
+	t.Run("truncated_frame_payload", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(connect.EncodeFrame([]byte{0x0a, 0x05, 0x61}, 0))
+		}))
+		defer srv.Close()
+		err := newTestClient(srv).OpenComputerRequest(context.Background(), "machine-1", requestFrame, "idem-1", nil)
+		assertRPCError(t, err, method)
+	})
+
+	t.Run("http_error", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte("boom"))
+		}))
+		defer srv.Close()
+		err := newTestClient(srv).OpenComputerRequest(context.Background(), "machine-1", requestFrame, "idem-1", nil)
+		assertRPCError(t, err, method)
+	})
+
+	t.Run("trailer_error_frame", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(connect.EncodeFrame(nil, 0))
+			_, _ = w.Write(connect.EncodeFrame([]byte(`{"error":{"code":"failed_precondition","message":"nope"}}`), connect.FlagTrailer))
+		}))
+		defer srv.Close()
+		err := newTestClient(srv).OpenComputerRequest(context.Background(), "machine-1", requestFrame, "idem-1", nil)
+		var se *connect.StreamError
+		if !errors.As(err, &se) {
+			t.Fatalf("expected *connect.StreamError, got %T: %v", err, err)
+		}
+		if se.RPC != ServiceGrokBot+"/"+method || se.Code != "failed_precondition" || se.Message != "nope" {
+			t.Fatalf("unexpected stream error: %+v", se)
+		}
+	})
 }

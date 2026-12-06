@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"agent-bridge/internal/auth"
 	"agent-bridge/internal/wire"
 )
 
@@ -330,6 +331,76 @@ func (c *Client) CancelComputerRequest(ctx context.Context, machineID, requestID
 		return decodeRPCErr("CancelGrokBotUserComputerRequest", err)
 	}
 	return nil
+}
+
+// --- OpenGrokBotUserComputerRequest ---
+
+// NewExecFrame builds an exec request frame. Authorization flags
+// (authorized_by_standing / authorized_by_approval) are deliberately left false:
+// the CLI exposes no flag to set them so a caller cannot self-authorize.
+func NewExecFrame(requestID, serverMessageJSON string) ComputerRequestFrame {
+	return ComputerRequestFrame{
+		RequestID: requestID,
+		Kind:      ComputerKindExec,
+		Exec:      &ComputerExec{ServerMessageJSON: serverMessageJSON},
+	}
+}
+
+// NewDownloadFrame builds a download request frame. Authorization flags are
+// deliberately left false (see NewExecFrame).
+func NewDownloadFrame(requestID, path string) ComputerRequestFrame {
+	return ComputerRequestFrame{
+		RequestID: requestID,
+		Kind:      ComputerKindDownload,
+		Download:  &ComputerDownload{Path: path},
+	}
+}
+
+// NewCancelFrame builds a request-cancel frame. Authorization flags are
+// deliberately left false (see NewExecFrame).
+func NewCancelFrame(requestID string) ComputerRequestFrame {
+	return ComputerRequestFrame{
+		RequestID: requestID,
+		Kind:      ComputerKindCancel,
+		Cancel:    &ComputerCancel{},
+	}
+}
+
+func marshalOpenGrokBotUserComputerRequestRequest(machineID string, frame ComputerRequestFrame, idempotencyKey string) []byte {
+	var b []byte
+	b = wire.AppendStringField(b, 1, machineID)
+	b = wire.AppendBytesField(b, 2, marshalGrokBotUserComputerRequestFrame(frame))
+	b = wire.AppendStringField(b, 3, idempotencyKey)
+	return b
+}
+
+// OpenComputerRequest calls GrokBotService/OpenGrokBotUserComputerRequest as a
+// server stream, decoding each response frame and passing it to onFrame.
+func (c *Client) OpenComputerRequest(ctx context.Context, machineID string, frame ComputerRequestFrame, idempotencyKey string, onFrame func(ComputerResponseFrame) error) error {
+	if strings.TrimSpace(machineID) == "" {
+		return errors.New("machine_id is required")
+	}
+	if strings.TrimSpace(frame.RequestID) == "" {
+		return errors.New("request_id is required")
+	}
+	if strings.TrimSpace(idempotencyKey) == "" {
+		key, err := auth.NewUUIDv4()
+		if err != nil {
+			return err
+		}
+		idempotencyKey = key
+	}
+	req := marshalOpenGrokBotUserComputerRequestRequest(machineID, frame, idempotencyKey)
+	return c.RPC.ServerStream(ctx, ServiceGrokBot, "OpenGrokBotUserComputerRequest", req, func(payload []byte) error {
+		out, err := unmarshalGrokBotUserComputerResponseFrame(payload)
+		if err != nil {
+			return decodeRPCErr("OpenGrokBotUserComputerRequest", err)
+		}
+		if onFrame != nil {
+			return onFrame(out)
+		}
+		return nil
+	})
 }
 
 // --- GrokBotUserComputerQueuedRequest ---

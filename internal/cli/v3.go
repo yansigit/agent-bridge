@@ -112,6 +112,8 @@ func runComputers(ctx context.Context, args []string, opts Options) int {
 			return runComputersSubmit(ctx, args[1:], opts)
 		case "cancel":
 			return runComputersCancel(ctx, args[1:], opts)
+		case "open":
+			return runComputersOpen(ctx, args[1:], opts)
 		}
 	}
 	fs := flag.NewFlagSet("computers", flag.ContinueOnError)
