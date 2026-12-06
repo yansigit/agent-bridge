@@ -203,3 +203,12 @@ func TestAppendOptionalInt64FieldAndCasts(t *testing.T) {
 		t.Fatal("Int64 cast mismatch")
 	}
 }
+
+func TestAppendOptionalBytesField(t *testing.T) {
+	var buf []byte
+	buf = AppendOptionalBytesField(buf, 3, []byte{})
+	buf = AppendOptionalBytesField(buf, 4, []byte("body"))
+	if got, want := buf, []byte{0x1a, 0x00, 0x22, 0x04, 'b', 'o', 'd', 'y'}; string(got) != string(want) {
+		t.Fatalf("AppendOptionalBytesField = %x, want %x", got, want)
+	}
+}

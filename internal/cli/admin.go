@@ -101,6 +101,7 @@ func printAdminUsage(w io.Writer) {
 	fmt.Fprintln(w, "  plugins <bot>                 List agent plugins/connectors (read-only)")
 	fmt.Fprintln(w, "  capabilities                  Show runtime capabilities and user runtime settings")
 	fmt.Fprintln(w, "  templates                     List agent templates (names/ids/descriptions)")
+	fmt.Fprintln(w, "  transcript commit <bot>       Commit transcript entries/deletes from a JSON file")
 }
 
 func runAdmin(ctx context.Context, args []string, opts Options) int {
@@ -130,6 +131,8 @@ func runAdmin(ctx context.Context, args []string, opts Options) int {
 		return runAdminCapabilities(ctx, args[1:], opts)
 	case "templates":
 		return runAdminTemplates(ctx, args[1:], opts)
+	case "transcript":
+		return runAdminTranscript(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown admin subcommand %q\n\n", args[0])
 		printAdminUsage(opts.stderr())

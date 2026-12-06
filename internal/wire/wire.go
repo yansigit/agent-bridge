@@ -269,3 +269,10 @@ func Int32(f Field) int32 {
 func Int64(f Field) int64 {
 	return int64(f.Varint)
 }
+
+// AppendOptionalBytesField appends a bytes field unconditionally (for proto3 optional).
+func AppendOptionalBytesField(dst []byte, fieldNum uint32, b []byte) []byte {
+	dst = AppendTag(dst, fieldNum, TypeBytes)
+	dst = AppendVarint(dst, uint64(len(b)))
+	return append(dst, b...)
+}
