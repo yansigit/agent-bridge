@@ -272,7 +272,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  computers                     List user computers registered on the account")
 	fmt.Fprintln(w, "  sandbox [<bot-name>]          Inspect read-only sandbox state for a bot (defaults to main agent)")
 	fmt.Fprintln(w, "  admin <subcommand>            Inspect bot definitions, todos, automations, skills, secrets, memory, plugins, capabilities, templates")
-	fmt.Fprintln(w, "  store <subcommand>            List or push files in the sandbox object store (list, put)")
+	fmt.Fprintln(w, "  store <subcommand>            Read, stat, or push files in the sandbox object store (list, put, stat, get, presign-read)")
 	fmt.Fprintln(w, "  agent <subcommand>            Create and manage GrokBot agents (create, probe-create, update, delete, main, sessions)")
 	fmt.Fprintln(w, "  usage <subcommand>            Show Grok Bot usage and billing (sand, plan, cycle, events, daily, limit)")
 	fmt.Fprintln(w, "  me [--team-id N] [--mobile] [--json]   Show the signed-in account identity (email, ids, team)")

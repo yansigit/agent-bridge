@@ -18,6 +18,9 @@ func printStoreUsage(w io.Writer) {
 	fmt.Fprintln(w, "Subcommands:")
 	fmt.Fprintln(w, "  list <bot>                              List objects in the sandbox store (paths + sizes)")
 	fmt.Fprintln(w, "  put <bot> <local-file> <remote-path>    Upload a local file via PresignSandBoxStoreWrites + PUT")
+	fmt.Fprintln(w, "  stat <remote-path> [--json]             Stat an account-scoped store object")
+	fmt.Fprintln(w, "  get <remote-path> [-o <local-file>] [--json]   Download an account-scoped store object")
+	fmt.Fprintln(w, "  presign-read <remote-path>... [--show-urls] [--json]   Presign account-scoped reads")
 }
 
 func runStore(ctx context.Context, args []string, opts Options) int {
@@ -33,6 +36,12 @@ func runStore(ctx context.Context, args []string, opts Options) int {
 		return runStoreList(ctx, args[1:], opts)
 	case "put":
 		return runStorePut(ctx, args[1:], opts)
+	case "stat":
+		return runStoreStat(ctx, args[1:], opts)
+	case "get":
+		return runStoreGet(ctx, args[1:], opts)
+	case "presign-read":
+		return runStorePresignRead(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown store subcommand %q\n\n", args[0])
 		printStoreUsage(opts.stderr())
