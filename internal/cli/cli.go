@@ -228,6 +228,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runStore(ctx, rest[1:], opts)
 	case "agent":
 		return runAgent(ctx, rest[1:], opts)
+	case "usage":
+		return runUsage(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -237,7 +239,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage":
 		return true
 	default:
 		return false
@@ -266,6 +268,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  admin <subcommand>            Inspect bot definitions, todos, automations, skills, secrets, memory, plugins, capabilities, templates")
 	fmt.Fprintln(w, "  store <subcommand>            List or push files in the sandbox object store (list, put)")
 	fmt.Fprintln(w, "  agent <subcommand>            Create and manage GrokBot agents (create, probe-create, update, delete, main, sessions)")
+	fmt.Fprintln(w, "  usage <subcommand>            Show Grok Bot usage and billing (sand, plan, cycle, events, daily, limit)")
 }
 
 func runAccounts(args []string, opts Options) int {
