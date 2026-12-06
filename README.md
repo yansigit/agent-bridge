@@ -156,6 +156,56 @@ gbot-go usage daily [--from RFC3339] [--to RFC3339] [--group-by model|usage-type
 gbot-go usage limit [--team-id N] [--json]
 gbot-go me [--team-id N] [--mobile] [--json]
 gbot-go --account grok2 usage plan
+
+# 14. Widgets (`widget`)
+gbot-go widget respond my-bot <entry-id> --value approve
+gbot-go widget respond --bot my-bot --value approve --session <session-id> <entry-id>
+gbot-go widget dismiss my-bot <entry-id> [--session <id>] [--json]
+gbot-go widget submit-secret my-bot <entry-id> --value-stdin
+gbot-go widget submit-secret my-bot <entry-id> --value-file ./secret.txt --json
+
+# 15. Secrets and memory write path (`admin secrets put|delete`, `admin memory put`)
+gbot-go admin secrets put my-bot --name API_KEY --value-stdin
+gbot-go admin secrets put --bot my-bot --name API_KEY --description "API key" --value-file ./secret.txt --json
+gbot-go admin secrets delete my-bot --name API_KEY
+gbot-go admin memory put my-bot --profile-file ./profile.md --log notes=./notes.md --json
+gbot-go admin memory put my-bot --profile-stdin
+
+# 16. Automations and skills write path (`admin automations delete|enable|disable`, `admin skills update|publish-snapshot|invalidate-cache`)
+gbot-go admin automations delete my-bot <automation-id> [--time-zone America/Chicago]
+gbot-go admin automations enable my-bot <automation-id> --json
+gbot-go admin automations disable --bot my-bot <automation-id>
+gbot-go admin skills update my-bot --name my-skill --content-file ./SKILL.md
+gbot-go admin skills publish-snapshot --fingerprint <hex> [--json]
+gbot-go admin skills invalidate-cache
+
+# 17. Transcript write (`admin transcript commit`)
+gbot-go admin transcript commit my-bot --generation 7 --session <session-id> --file ./transcript.json
+gbot-go admin transcript commit --bot my-bot --generation 7 --session <session-id> --file ./transcript.json --json
+
+# 18. Chat extras (`chat`)
+gbot-go chat react my-bot <entry-id> <emoji>
+gbot-go chat interrupt my-bot --reason "stop"
+gbot-go chat draft-send my-bot <entry-id> --email-file ./email.json
+gbot-go chat draft-send my-bot <entry-id> --slack-file ./slack.json --json
+gbot-go chat draft-discard my-bot <entry-id>
+gbot-go chat attach-upload my-bot ./report.pdf --name report.pdf
+gbot-go chat attach-read <path> -o ./report.pdf
+gbot-go chat attach-read <path> --chunk-size 65536 --json -o out.bin
+
+# 19. User computers (`computers credential|poll|submit|cancel|open`)
+gbot-go computers credential <machine-id> [--show] [--json]
+gbot-go computers poll <machine-id> --credential-stdin [--ack id,id] [--limit N] [--json]
+gbot-go computers submit <machine-id> --credential-file ./cred.txt --frames-file ./frames.json [--json]
+gbot-go computers cancel <machine-id> <request-id> [--json]
+gbot-go computers open <machine-id> --exec-json '{"type":"exec"}'
+gbot-go computers open <machine-id> --download /remote/path [--request-id <id>] [--timeout 30s] [--json]
+gbot-go computers open <machine-id> --cancel --idempotency-key <key>
+
+# 20. Store extras (`store stat|get|presign-read`)
+gbot-go store stat work/remote.txt [--json]
+gbot-go store get work/remote.txt -o ./local.txt [--json]
+gbot-go store presign-read work/remote.txt [--show-urls] [--json]
 ```
 
 ### `watch` Command
@@ -244,6 +294,17 @@ Output conventions:
 - Times are rendered in the machine's **local timezone** in human output; `--json` emits **UTC RFC3339** (the `*_time` and `*time.Time` fields are UTC) alongside raw epoch-millisecond values.
 - RPC failures print `error: <RPC name> -> HTTP <status>...` on stderr and exit `1` (e.g. `error: aiserver.v1.DashboardService/GetMe -> HTTP 401: ...`); flag and usage errors exit `2`.
 
+### Wave 2 write-path commands
+
+These commands wrap **GrokBotService** mutating RPCs (widgets, secrets, memory, automations, skills, transcript write, chat extras, user computers, and store extras), complementing the read-only commands above.
+
+- **Secret material never comes from argv**: secret values, credentials, and profiles are read only from stdin (`--value-stdin` / `--profile-stdin` / `--credential-stdin`) or a file (`--value-file` / `--profile-file` / `--credential-file`), and are never echoed to stdout/stderr. Secret *metadata* (names, descriptions, versions) may be printed; values are not.
+- **Redaction by default**: `computers credential` prints the credential as `<redacted, N chars>` and `store presign-read` prints `<redacted>` instead of the presigned URL unless `--show` / `--show-urls` is passed (JSON omits them unless requested).
+- **Refusals fail the command**: for accepted/refused mutation RPCs (`widget`, `chat react`/`draft-*`, etc.), a `HarnessRefusal` or `accepted = false` exits `1` and prints the refusal on stderr.
+- **Deliberate authorization omission**: `computers open` never sets `authorized_by_standing` / `authorized_by_approval`; there is intentionally no flag to do so.
+- **Chunked attachments**: `chat attach-upload` / `chat attach-read` use the chunked `UploadGrokBotAgentAttachmentChunk` / `ReadGrokBotAgentAttachmentChunk` RPCs, with the whole-file SHA-256 sent on the final upload chunk.
+- **Unverified against the live backend**: everything in this section was verified against local `net/http/httptest` fixtures only; no live Cursor credentials were used.
+
 ## Ported RPCs & Transport
 
 Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for unary, `Content-Type: application/connect+proto` with 5-byte `EncodeFrame`/`FrameDecoder` envelopes for server streaming, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
@@ -261,7 +322,7 @@ Ported RPCs on `aiserver.v1.GrokBotService`:
 - `aiserver.v1.GrokBotService/SendGrokBotUserMessage` — sends a user message (`source = GROK_BOT_CLIENT_SURFACE_DESKTOP`) to a bot or room session and checks `GrokBotHarnessRefusal` / `REFUSED` delivery.
 - `aiserver.v1.GrokBotService/ListGrokBotTranscriptEntries` — fetches recent transcript entries for a bot or room session.
 - `aiserver.v1.GrokBotService/WatchGrokBotTranscripts` — server-streaming transcript watch (`GrokBotTranscriptWatchFrame`) for `gbot-go watch --stream`.
-- `aiserver.v1.GrokBotService/PresignSandBoxStoreReads` — resolves pre-signed URLs when a transcript entry has `body_omitted=true` and `blob_hash` set, then downloads the omitted body over HTTP GET.
+- `aiserver.v1.GrokBotService/PresignSandBoxStoreReads` — resolves pre-signed URLs when a transcript entry has `body_omitted=true` and `blob_hash` set, then downloads the omitted body over HTTP GET; previously used internally for transcript hydration, now also backs `gbot-go store get` and `gbot-go store presign-read`.
 - `aiserver.v1.GrokBotService/GetGrokBotSendStatus` — queries send delivery status (`GrokBotSendStatus`, `echo_entry_id`, `rejection_code`, `accepted_at_ms`) for `gbot-go status`.
 - `aiserver.v1.GrokBotService/ListGrokBotUserComputers` — lists `GrokBotUserComputerPresence` entries (`machine_id`, `hello`, `last_seen_at_ms`) for `gbot-go computers`.
 - `aiserver.v1.GrokBotService/GetSandBoxRunState` — read-only query returning `SandBoxRunState` and `image_update_available` for `gbot-go sandbox`.
@@ -277,6 +338,30 @@ Ported RPCs on `aiserver.v1.GrokBotService`:
 - `aiserver.v1.GrokBotService/ListGrokBotTemplates` — lists template names/IDs/descriptions for `gbot-go admin templates`.
 - `aiserver.v1.GrokBotService/ListSandBoxStoreObjects` — lists sandbox store object paths and sizes for `gbot-go store list`.
 - `aiserver.v1.GrokBotService/PresignSandBoxStoreWrites` — presigns object store uploads followed by HTTP PUT in `gbot-go store put`.
+- `aiserver.v1.GrokBotService/RespondGrokBotWidget` — answers a bot widget entry with a value (`AckResult` + optional `HarnessRefusal`) for `gbot-go widget respond`.
+- `aiserver.v1.GrokBotService/DismissGrokBotWidget` — dismisses a bot widget entry (`AckResult` + optional `HarnessRefusal`) for `gbot-go widget dismiss`.
+- `aiserver.v1.GrokBotService/SubmitGrokBotSecret` — submits a secret value for a widget entry, read from stdin/file and never echoed, for `gbot-go widget submit-secret`.
+- `aiserver.v1.GrokBotService/PutGrokBotSecret` — creates/updates a secret (name, description, value) and returns metadata (never the value) for `gbot-go admin secrets put`.
+- `aiserver.v1.GrokBotService/DeleteGrokBotSecret` — deletes a named secret for `gbot-go admin secrets delete`.
+- `aiserver.v1.GrokBotService/PutGrokBotMemoryShard` — writes an agent memory shard (profile body plus `key=file` log entries) and returns the new version for `gbot-go admin memory put`.
+- `aiserver.v1.GrokBotService/DeleteGrokBotAgentAutomation` — deletes an agent automation and returns the remaining automations for `gbot-go admin automations delete`.
+- `aiserver.v1.GrokBotService/SetGrokBotAgentAutomationEnabled` — enables or disables an agent automation and returns the remaining automations for `gbot-go admin automations enable|disable`.
+- `aiserver.v1.GrokBotService/UpdateGrokBotAgentSkill` — updates an agent skill's name/description/content and returns the plugins result for `gbot-go admin skills update`.
+- `aiserver.v1.GrokBotService/PublishGrokBotUserSkillsSnapshot` — publishes a user skills snapshot by fingerprint for `gbot-go admin skills publish-snapshot`.
+- `aiserver.v1.GrokBotService/InvalidateGrokBotUserSkillsCache` — invalidates the user skills cache for `gbot-go admin skills invalidate-cache`.
+- `aiserver.v1.GrokBotService/CommitGrokBotTranscriptEntries` — commits transcript entries/deletes in a generation/session and returns counts plus rejections for `gbot-go admin transcript commit`.
+- `aiserver.v1.GrokBotService/ReactToGrokBotMessage` — adds an emoji reaction to a message entry (`AckResult` + optional `HarnessRefusal`) for `gbot-go chat react`.
+- `aiserver.v1.GrokBotService/InterruptGrokBotAgentRun` — interrupts an agent run and reports whether one was active for `gbot-go chat interrupt`.
+- `aiserver.v1.GrokBotService/SendGrokBotDraft` — sends an email or Slack draft from a JSON file for `gbot-go chat draft-send`.
+- `aiserver.v1.GrokBotService/DiscardGrokBotDraft` — discards a draft entry for `gbot-go chat draft-discard`.
+- `aiserver.v1.GrokBotService/ReadGrokBotAgentAttachmentChunk` — reads a byte range of an attachment for `gbot-go chat attach-read` (chunked download).
+- `aiserver.v1.GrokBotService/UploadGrokBotAgentAttachmentChunk` — uploads an attachment chunk, with the whole-file SHA-256 on the final chunk, for `gbot-go chat attach-upload`.
+- `aiserver.v1.GrokBotService/OpenGrokBotUserComputerRequest` — server-streaming request/response frames for `gbot-go computers open` (exec/download/cancel; never sets `authorized_by_standing` / `authorized_by_approval`).
+- `aiserver.v1.GrokBotService/PollGrokBotUserComputerRequests` — polls queued computer requests (credential from stdin/file) for `gbot-go computers poll`.
+- `aiserver.v1.GrokBotService/SubmitGrokBotUserComputerResponses` — submits computer response frames and returns the accepted count for `gbot-go computers submit`.
+- `aiserver.v1.GrokBotService/IssueGrokBotUserComputerCredential` — issues a computer credential (redacted unless `--show`) for `gbot-go computers credential`.
+- `aiserver.v1.GrokBotService/CancelGrokBotUserComputerRequest` — cancels a queued computer request for `gbot-go computers cancel`.
+- `aiserver.v1.GrokBotService/StatSandBoxStoreObject` — stats an account-scoped store object (`exists`, `etag`, size, last-modified) for `gbot-go store stat`.
 
 Ported RPCs on `aiserver.v1.DashboardService`:
 
@@ -309,4 +394,4 @@ Auth HTTP endpoints:
 - **`admin plugins` notes (`GetGrokBotAgentPlugins`)**: Read-only (`SetGrokBotAgentPlugins` / `SetGrokBotAgentPluginVariables` are omitted). Calls with `include_mcp_config=false` and excludes `variables_json` and `mcp_config_json` from the decoded output struct to prevent secret leakage.
 - **`store list` / `store put` schema notes (`ListSandBoxStoreObjects` / `PresignSandBoxStoreWrites`)**: Both requests are account-scoped in schema 0.51.0 (no `agent_id` or `session_id` field, matching `GetSandBoxRunState` / `EnsureSandBox` / `PresignSandBoxStoreReads`). `gbot-go store` resolves `<bot>` and its `MAIN` session (rejecting `temporal` harness bots), and `store put` supports single-PUT presigned URLs only (returning an error if the server responds with a `multipart`-only instruction instead of a PUT `url`, since `CompleteSandBoxStoreMultipartWrites` is not implemented).
 - **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/GrokBotService.proto`, `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
-- **Out of scope**: MCP server mode, `room cancel`, `PutGrokBotSecret`/`DeleteGrokBotSecret`, `SetGrokBotAgentPlugins`, `PutGrokBotMemoryShard`, multipart store uploads, widgets, and interactive VNC/RFB streaming.
+- **Out of scope**: MCP server mode, `room cancel`, `SetGrokBotAgentPlugins`, multipart store uploads, and interactive VNC/RFB streaming.
