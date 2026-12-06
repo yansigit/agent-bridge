@@ -17,6 +17,7 @@ func printUsageUsage(w io.Writer) {
 	fmt.Fprintln(w, "Subcommands:")
 	fmt.Fprintln(w, "  sand    Show sand usage status (percent used, period, reset time, plan labels)")
 	fmt.Fprintln(w, "  plan    Show current period usage (billing cycle, spend amounts, limits)")
+	fmt.Fprintln(w, "  cycle   Show monthly billing cycle (start/end, days remaining)")
 }
 
 func runUsage(ctx context.Context, args []string, opts Options) int {
@@ -32,6 +33,8 @@ func runUsage(ctx context.Context, args []string, opts Options) int {
 		return runUsageSand(ctx, args[1:], opts)
 	case "plan":
 		return runUsagePlan(ctx, args[1:], opts)
+	case "cycle":
+		return runUsageCycle(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown usage subcommand %q\n\n", args[0])
 		printUsageUsage(opts.stderr())
@@ -178,6 +181,66 @@ func runUsagePlan(ctx context.Context, args []string, opts Options) int {
 	}
 	if usage.DisplayMessage != "" {
 		fmt.Fprintf(out, "display_message: %s\n", usage.DisplayMessage)
+	}
+	return 0
+}
+
+func runUsageCycle(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("usage cycle", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	teamIDFlag := fs.Int("team-id", 0, "Team ID")
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go usage cycle [--team-id N] [--json]")
+		return 2
+	}
+
+	var setFlags = make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		setFlags[f.Name] = true
+	})
+
+	var req dashboard.MonthlyBillingCycleRequest
+	if setFlags["team-id"] {
+		v := int32(*teamIDFlag)
+		req.TeamID = &v
+	}
+
+	gb, err := opts.client()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	client := dashboard.NewClient(gb.RPC)
+
+	cycle, err := client.GetMonthlyBillingCycle(ctx, req)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), cycle)
+		return 0
+	}
+
+	nowFn := opts.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	now := nowFn()
+
+	out := opts.stdout()
+	fmt.Fprintf(out, "start_time: %s\n", formatCycleTime(cycle.StartDateEpochMillis))
+	fmt.Fprintf(out, "end_time: %s\n", formatCycleTime(cycle.EndDateEpochMillis))
+	if cycle.EndDateEpochMillis != 0 {
+		days := int64(time.UnixMilli(cycle.EndDateEpochMillis).Sub(now) / (24 * time.Hour))
+		fmt.Fprintf(out, "days_remaining: %d\n", days)
+	} else {
+		fmt.Fprintln(out, "days_remaining: n/a")
 	}
 	return 0
 }

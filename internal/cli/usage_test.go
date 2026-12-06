@@ -390,3 +390,121 @@ func TestCLIUsagePlanRPCError(t *testing.T) {
 		t.Fatalf("stderr missing RPC name: %q", errStr)
 	}
 }
+
+const (
+	usageCycleStartMs = int64(1762300400000) // 2026-11-05T05:53:20Z
+	usageCycleEndMs   = int64(1764892400000) // 2026-12-05T05:53:20Z
+)
+
+func buildUsageCycleFixture() []byte {
+	var b []byte
+	b = wire.AppendInt64Field(b, 1, usageCycleStartMs)
+	b = wire.AppendInt64Field(b, 2, usageCycleEndMs)
+	b = wire.AppendUint64Field(b, 99, 7) // unknown field: safely ignored
+	return b
+}
+
+func TestCLIUsageCycle(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/"+dashboard.ServiceDashboard+"/GetMonthlyBillingCycle" {
+			t.Fatalf("unexpected RPC path: %s", r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		if len(body) != 0 {
+			t.Fatalf("request body = %x, want empty", body)
+		}
+		_, _ = w.Write(buildUsageCycleFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+	opts.Now = func() time.Time { return time.UnixMilli(usageCycleEndMs).Add(-72 * time.Hour) }
+
+	if code := Run(context.Background(), []string{"usage", "cycle"}, opts); code != 0 {
+		t.Fatalf("usage cycle exited %d: %s", code, errBuf.String())
+	}
+	txt := out.String()
+	startLocal := time.UnixMilli(usageCycleStartMs).Local().Format(time.RFC3339)
+	endLocal := time.UnixMilli(usageCycleEndMs).Local().Format(time.RFC3339)
+	for _, want := range []string{
+		"start_time: " + startLocal,
+		"end_time: " + endLocal,
+		"days_remaining: 3",
+	} {
+		if !strings.Contains(txt, want) {
+			t.Fatalf("usage cycle output missing %q:\n%s", want, txt)
+		}
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "cycle", "--json"}, opts); code != 0 {
+		t.Fatalf("usage cycle --json exited %d: %s", code, errBuf.String())
+	}
+	var back dashboard.MonthlyBillingCycle
+	if err := json.Unmarshal(out.Bytes(), &back); err != nil {
+		t.Fatalf("unmarshal usage cycle json: %v\n%s", err, out.String())
+	}
+	if back.StartDateEpochMillis != usageCycleStartMs || back.EndDateEpochMillis != usageCycleEndMs {
+		t.Fatalf("unexpected cycle millis: %+v", back)
+	}
+	if back.StartTime == nil || !back.StartTime.Equal(time.UnixMilli(usageCycleStartMs).UTC()) {
+		t.Fatalf("StartTime = %v, want %v", back.StartTime, time.UnixMilli(usageCycleStartMs).UTC())
+	}
+	if back.EndTime == nil || !back.EndTime.Equal(time.UnixMilli(usageCycleEndMs).UTC()) {
+		t.Fatalf("EndTime = %v, want %v", back.EndTime, time.UnixMilli(usageCycleEndMs).UTC())
+	}
+}
+
+func TestCLIUsageCycleTeamID(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		gotBody, err = io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		_, _ = w.Write(buildUsageCycleFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	if code := Run(context.Background(), []string{"usage", "cycle", "--team-id", "5"}, opts); code != 0 {
+		t.Fatalf("usage cycle --team-id 5 exited %d: %s", code, errBuf.String())
+	}
+	if want := []byte{0x08, 0x05}; string(gotBody) != string(want) {
+		t.Fatalf("request body = %x, want %x", gotBody, want)
+	}
+}
+
+func TestCLIUsageCycleRPCError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"code":"internal","message":"boom"}`))
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	code := Run(context.Background(), []string{"usage", "cycle"}, opts)
+	if code != 1 {
+		t.Fatalf("usage cycle on RPC error exited %d, want 1", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout on RPC error, got %q", out.String())
+	}
+	errStr := errBuf.String()
+	if !strings.HasPrefix(errStr, "error: ") {
+		t.Fatalf("stderr should start with \"error: \": %q", errStr)
+	}
+	if !strings.Contains(errStr, "aiserver.v1.DashboardService/GetMonthlyBillingCycle") {
+		t.Fatalf("stderr missing RPC name: %q", errStr)
+	}
+}
