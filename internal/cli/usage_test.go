@@ -508,3 +508,266 @@ func TestCLIUsageCycleRPCError(t *testing.T) {
 		t.Fatalf("stderr missing RPC name: %q", errStr)
 	}
 }
+
+const (
+	usageEventsFromMs = int64(1793858000000) // 2026-11-05T05:53:20Z
+	usageEventsToMs   = int64(1796450000000) // 2026-12-05T05:53:20Z
+)
+
+// buildUsageEventsAggGrok4 encodes a ModelUsageAggregation with tier and
+// request_cost set.
+func buildUsageEventsAggGrok4() []byte {
+	var b []byte
+	b = wire.AppendStringField(b, 1, "grok-4")
+	b = wire.AppendInt64Field(b, 2, 1200)
+	b = wire.AppendInt64Field(b, 3, 3400)
+	b = wire.AppendInt64Field(b, 4, 500)
+	b = wire.AppendInt64Field(b, 5, 800)
+	b = wire.AppendDoubleField(b, 6, 1234)
+	b = wire.AppendDoubleField(b, 7, 12.34)
+	b = wire.AppendOptionalInt64Field(b, 8, 2) // tier
+	return b
+}
+
+// buildUsageEventsAggAuto encodes a ModelUsageAggregation without the
+// optional request_cost and tier fields.
+func buildUsageEventsAggAuto() []byte {
+	var b []byte
+	b = wire.AppendStringField(b, 1, "auto")
+	b = wire.AppendInt64Field(b, 2, 300)
+	b = wire.AppendInt64Field(b, 3, 600)
+	b = wire.AppendDoubleField(b, 6, 50)
+	return b
+}
+
+// buildUsageEventsFixture encodes a GetAggregatedUsageEventsResponse with two
+// aggregations (cheaper one first in wire order) and every total set, plus an
+// unknown field (99).
+func buildUsageEventsFixture() []byte {
+	var b []byte
+	b = wire.AppendBytesField(b, 1, buildUsageEventsAggAuto())
+	b = wire.AppendBytesField(b, 1, buildUsageEventsAggGrok4())
+	b = wire.AppendInt64Field(b, 2, 1500)  // total_input_tokens
+	b = wire.AppendInt64Field(b, 3, 4000)  // total_output_tokens
+	b = wire.AppendInt64Field(b, 4, 500)   // total_cache_write_tokens
+	b = wire.AppendInt64Field(b, 5, 800)   // total_cache_read_tokens
+	b = wire.AppendDoubleField(b, 6, 1284) // total_cost_cents
+	b = wire.AppendDoubleField(b, 7, 42.5) // percent_of_burst_used
+	b = wire.AppendDoubleField(b, 8, 12.34)
+	b = wire.AppendUint64Field(b, 99, 7) // unknown field: safely ignored
+	return b
+}
+
+func TestCLIUsageEvents(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/"+dashboard.ServiceDashboard+"/GetAggregatedUsageEvents" {
+			t.Fatalf("unexpected RPC path: %s", r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		if len(body) != 0 {
+			t.Fatalf("request body = %x, want empty", body)
+		}
+		_, _ = w.Write(buildUsageEventsFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	if code := Run(context.Background(), []string{"usage", "events"}, opts); code != 0 {
+		t.Fatalf("usage events exited %d: %s", code, errBuf.String())
+	}
+	txt := out.String()
+	for _, want := range []string{
+		"total_input_tokens: 1500",
+		"total_output_tokens: 4000",
+		"total_cache_write_tokens: 500",
+		"total_cache_read_tokens: 800",
+		"total_cost: $12.84",
+		"total_request_cost: $12.34",
+		"MODEL_INTENT",
+	} {
+		if !strings.Contains(txt, want) {
+			t.Fatalf("usage events output missing %q:\n%s", want, txt)
+		}
+	}
+	var grokLine, autoLine string
+	for _, ln := range strings.Split(txt, "\n") {
+		if strings.HasPrefix(ln, "grok-4") {
+			grokLine = ln
+		}
+		if strings.HasPrefix(ln, "auto") {
+			autoLine = ln
+		}
+	}
+	if grokLine == "" || autoLine == "" {
+		t.Fatalf("missing per-model rows in output:\n%s", txt)
+	}
+	if strings.Index(txt, "grok-4") > strings.Index(txt, "auto") {
+		t.Fatalf("per-model rows not sorted by cost descending:\n%s", txt)
+	}
+	for _, want := range []string{"1200", "3400", "$12.34"} {
+		if !strings.Contains(grokLine, want) {
+			t.Fatalf("grok-4 row missing %q: %q", want, grokLine)
+		}
+	}
+	for _, want := range []string{"300", "600", "$0.50"} {
+		if !strings.Contains(autoLine, want) {
+			t.Fatalf("auto row missing %q: %q", want, autoLine)
+		}
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "events", "--json"}, opts); code != 0 {
+		t.Fatalf("usage events --json exited %d: %s", code, errBuf.String())
+	}
+	var back dashboard.AggregatedUsageEvents
+	if err := json.Unmarshal(out.Bytes(), &back); err != nil {
+		t.Fatalf("unmarshal usage events json: %v\n%s", err, out.String())
+	}
+	if back.TotalInputTokens != 1500 || back.TotalOutputTokens != 4000 {
+		t.Fatalf("unexpected token totals: %+v", back)
+	}
+	if back.TotalCacheWriteTokens != 500 || back.TotalCacheReadTokens != 800 {
+		t.Fatalf("unexpected cache totals: %+v", back)
+	}
+	if back.TotalCostCents != 1284 || back.PercentOfBurstUsed != 42.5 {
+		t.Fatalf("unexpected cost fields: %+v", back)
+	}
+	if back.TotalRequestCost == nil || *back.TotalRequestCost != 12.34 {
+		t.Fatalf("TotalRequestCost = %v, want 12.34", back.TotalRequestCost)
+	}
+	if len(back.Aggregations) != 2 {
+		t.Fatalf("Aggregations = %d entries, want 2", len(back.Aggregations))
+	}
+	first := back.Aggregations[0]
+	if first.ModelIntent != "auto" || first.InputTokens != 300 || first.OutputTokens != 600 {
+		t.Fatalf("unexpected first aggregation: %+v", first)
+	}
+	if first.RequestCost != nil || first.Tier != nil {
+		t.Fatalf("unexpected first optional fields: %+v", first)
+	}
+	second := back.Aggregations[1]
+	if second.ModelIntent != "grok-4" || second.InputTokens != 1200 || second.OutputTokens != 3400 {
+		t.Fatalf("unexpected second aggregation: %+v", second)
+	}
+	if second.TotalCents != 1234 {
+		t.Fatalf("second TotalCents = %v, want 1234", second.TotalCents)
+	}
+	if second.RequestCost == nil || *second.RequestCost != 12.34 {
+		t.Fatalf("second RequestCost = %v, want 12.34", second.RequestCost)
+	}
+	if second.Tier == nil || *second.Tier != 2 {
+		t.Fatalf("second Tier = %v, want 2", second.Tier)
+	}
+}
+
+func TestCLIUsageEventsFlags(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		gotBody, err = io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		_, _ = w.Write(buildUsageEventsFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	if code := Run(context.Background(), []string{"usage", "events", "--from", "2026-11-05T05:53:20Z", "--to", "2026-12-05T05:53:20Z"}, opts); code != 0 {
+		t.Fatalf("usage events --from/--to exited %d: %s", code, errBuf.String())
+	}
+	var want []byte
+	want = wire.AppendOptionalInt64Field(want, 2, usageEventsFromMs)
+	want = wire.AppendOptionalInt64Field(want, 3, usageEventsToMs)
+	if string(gotBody) != string(want) {
+		t.Fatalf("request body = %x, want %x", gotBody, want)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "events", "--from", "2026-11-05T05:53:20Z"}, opts); code != 0 {
+		t.Fatalf("usage events --from only exited %d: %s", code, errBuf.String())
+	}
+	want = wire.AppendOptionalInt64Field(nil, 2, usageEventsFromMs)
+	if string(gotBody) != string(want) {
+		t.Fatalf("--from only request body = %x, want %x", gotBody, want)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "events", "--to", "2026-12-05T05:53:20Z"}, opts); code != 0 {
+		t.Fatalf("usage events --to only exited %d: %s", code, errBuf.String())
+	}
+	want = wire.AppendOptionalInt64Field(nil, 3, usageEventsToMs)
+	if string(gotBody) != string(want) {
+		t.Fatalf("--to only request body = %x, want %x", gotBody, want)
+	}
+}
+
+func TestCLIUsageEventsInvalidFrom(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected RPC call: %s", r.URL.Path)
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	code := Run(context.Background(), []string{"usage", "events", "--from", "not-a-date"}, opts)
+	if code != 2 {
+		t.Fatalf("usage events with invalid --from exited %d, want 2", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout for invalid --from, got %q", out.String())
+	}
+	if !strings.Contains(errBuf.String(), "error: invalid --from") {
+		t.Fatalf("stderr missing invalid --from message: %q", errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), []string{"usage", "events", "--to", "not-a-date"}, opts)
+	if code != 2 {
+		t.Fatalf("usage events with invalid --to exited %d, want 2", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout for invalid --to, got %q", out.String())
+	}
+	if !strings.Contains(errBuf.String(), "error: invalid --to") {
+		t.Fatalf("stderr missing invalid --to message: %q", errBuf.String())
+	}
+}
+
+func TestCLIUsageEventsRPCError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"code":"internal","message":"boom"}`))
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	code := Run(context.Background(), []string{"usage", "events"}, opts)
+	if code != 1 {
+		t.Fatalf("usage events on RPC error exited %d, want 1", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout on RPC error, got %q", out.String())
+	}
+	errStr := errBuf.String()
+	if !strings.HasPrefix(errStr, "error: ") {
+		t.Fatalf("stderr should start with \"error: \": %q", errStr)
+	}
+	if !strings.Contains(errStr, "aiserver.v1.DashboardService/GetAggregatedUsageEvents") {
+		t.Fatalf("stderr missing RPC name: %q", errStr)
+	}
+}

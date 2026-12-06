@@ -5,7 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
+	"text/tabwriter"
 	"time"
 
 	"agent-bridge/internal/dashboard"
@@ -18,6 +20,7 @@ func printUsageUsage(w io.Writer) {
 	fmt.Fprintln(w, "  sand    Show sand usage status (percent used, period, reset time, plan labels)")
 	fmt.Fprintln(w, "  plan    Show current period usage (billing cycle, spend amounts, limits)")
 	fmt.Fprintln(w, "  cycle   Show monthly billing cycle (start/end, days remaining)")
+	fmt.Fprintln(w, "  events  Show aggregated usage events (totals plus per-model cost breakdown)")
 }
 
 func runUsage(ctx context.Context, args []string, opts Options) int {
@@ -35,6 +38,8 @@ func runUsage(ctx context.Context, args []string, opts Options) int {
 		return runUsagePlan(ctx, args[1:], opts)
 	case "cycle":
 		return runUsageCycle(ctx, args[1:], opts)
+	case "events":
+		return runUsageEvents(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown usage subcommand %q\n\n", args[0])
 		printUsageUsage(opts.stderr())
@@ -242,5 +247,106 @@ func runUsageCycle(ctx context.Context, args []string, opts Options) int {
 	} else {
 		fmt.Fprintln(out, "days_remaining: n/a")
 	}
+	return 0
+}
+
+// formatUSD renders a dollar amount like "$12.34".
+func formatUSD(v float64) string {
+	sign := ""
+	if v < 0 {
+		sign = "-"
+		v = -v
+	}
+	return fmt.Sprintf("%s$%.2f", sign, v)
+}
+
+// formatDoubleCentsUSD converts a double cents amount to a dollar string.
+func formatDoubleCentsUSD(c float64) string {
+	return formatUSD(c / 100)
+}
+
+func runUsageEvents(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("usage events", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	fromFlag := fs.String("from", "", "Start date (RFC3339)")
+	toFlag := fs.String("to", "", "End date (RFC3339)")
+	teamIDFlag := fs.Int("team-id", 0, "Team ID")
+	userIDFlag := fs.Int("user-id", 0, "User ID")
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go usage events [--from RFC3339] [--to RFC3339] [--team-id N] [--user-id N] [--json]")
+		return 2
+	}
+
+	var req dashboard.AggregatedUsageEventsRequest
+	if *fromFlag != "" {
+		fromTime, err := time.Parse(time.RFC3339, *fromFlag)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: invalid --from %q: %v\n", *fromFlag, err)
+			return 2
+		}
+		v := fromTime.UnixMilli()
+		req.StartDateMs = &v
+	}
+	if *toFlag != "" {
+		toTime, err := time.Parse(time.RFC3339, *toFlag)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: invalid --to %q: %v\n", *toFlag, err)
+			return 2
+		}
+		v := toTime.UnixMilli()
+		req.EndDateMs = &v
+	}
+	req.TeamID = int32(*teamIDFlag)
+
+	var setFlags = make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		setFlags[f.Name] = true
+	})
+	if setFlags["user-id"] {
+		v := int32(*userIDFlag)
+		req.UserID = &v
+	}
+
+	gb, err := opts.client()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	client := dashboard.NewClient(gb.RPC)
+
+	events, err := client.GetAggregatedUsageEvents(ctx, req)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), events)
+		return 0
+	}
+
+	out := opts.stdout()
+	fmt.Fprintf(out, "total_input_tokens: %d\n", events.TotalInputTokens)
+	fmt.Fprintf(out, "total_output_tokens: %d\n", events.TotalOutputTokens)
+	fmt.Fprintf(out, "total_cache_write_tokens: %d\n", events.TotalCacheWriteTokens)
+	fmt.Fprintf(out, "total_cache_read_tokens: %d\n", events.TotalCacheReadTokens)
+	fmt.Fprintf(out, "total_cost: %s\n", formatDoubleCentsUSD(events.TotalCostCents))
+	if events.TotalRequestCost != nil {
+		fmt.Fprintf(out, "total_request_cost: %s\n", formatUSD(*events.TotalRequestCost))
+	}
+
+	sort.SliceStable(events.Aggregations, func(i, j int) bool {
+		return events.Aggregations[i].TotalCents > events.Aggregations[j].TotalCents
+	})
+	tw := tabwriter.NewWriter(out, 0, 2, 2, ' ', 0)
+	fmt.Fprintln(tw, "MODEL_INTENT\tINPUT\tOUTPUT\tCOST")
+	for _, agg := range events.Aggregations {
+		fmt.Fprintf(tw, "%s\t%d\t%d\t%s\n", agg.ModelIntent, agg.InputTokens, agg.OutputTokens, formatDoubleCentsUSD(agg.TotalCents))
+	}
+	_ = tw.Flush()
 	return 0
 }
