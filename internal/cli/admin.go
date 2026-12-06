@@ -99,6 +99,8 @@ func printAdminUsage(w io.Writer) {
 	fmt.Fprintln(w, "  memory [<bot>|--all]          List memory shard metadata")
 	fmt.Fprintln(w, "  memory put <bot> [--profile-file <path>|--profile-stdin] [--log key=file ...]")
 	fmt.Fprintln(w, "  plugins <bot>                 List agent plugins/connectors (read-only)")
+	fmt.Fprintln(w, "  plugins set <bot> (--file <json> | --stdin)          Replace agent plugins (SetGrokBotAgentPlugins)")
+	fmt.Fprintln(w, "  plugins set-variables <bot> (--file <json> | --stdin) Set plugin variables (SetGrokBotAgentPluginVariables)")
 	fmt.Fprintln(w, "  capabilities                  Show runtime capabilities and user runtime settings")
 	fmt.Fprintln(w, "  templates                     List agent templates (names/ids/descriptions)")
 	fmt.Fprintln(w, "  transcript commit <bot>       Commit transcript entries/deletes from a JSON file")
@@ -863,6 +865,14 @@ func runAdminMemory(ctx context.Context, args []string, opts Options) int {
 }
 
 func runAdminPlugins(ctx context.Context, args []string, opts Options) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "set":
+			return runAdminPluginsSet(ctx, args[1:], opts)
+		case "set-variables":
+			return runAdminPluginsSetVariables(ctx, args[1:], opts)
+		}
+	}
 	fs := flag.NewFlagSet("admin plugins", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
 	botFlag := fs.String("bot", "", "Bot name or agent ID")

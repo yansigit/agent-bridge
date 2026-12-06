@@ -242,6 +242,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runChat(ctx, rest[1:], opts)
 	case "template":
 		return runTemplate(ctx, rest[1:], opts)
+	case "settings":
+		return runSettings(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -251,7 +253,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings":
 		return true
 	default:
 		return false
@@ -287,6 +289,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  widget <subcommand>           Respond to, dismiss, or submit secrets for bot widgets (respond, dismiss, submit-secret)")
 	fmt.Fprintln(w, "  chat <subcommand>             React to messages, interrupt runs, manage drafts, and upload/read attachments (react, interrupt, draft-send, draft-discard, attach-upload, attach-read)")
 	fmt.Fprintln(w, "  template <subcommand>         Create, delete, and inspect templates (create, delete, visibility, activate-version, version, for-agent, export-policy, public, import-details, create-agent)")
+	fmt.Fprintln(w, "  settings <subcommand>         Get or update user MCP and runtime settings (mcp get, mcp set, runtime update)")
 }
 
 func runAccounts(args []string, opts Options) int {
