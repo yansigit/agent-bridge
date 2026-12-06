@@ -305,6 +305,82 @@ These commands wrap **GrokBotService** mutating RPCs (widgets, secrets, memory, 
 - **Chunked attachments**: `chat attach-upload` / `chat attach-read` use the chunked `UploadGrokBotAgentAttachmentChunk` / `ReadGrokBotAgentAttachmentChunk` RPCs, with the whole-file SHA-256 sent on the final upload chunk.
 - **Unverified against the live backend**: everything in this section was verified against local `net/http/httptest` fixtures only; no live Cursor credentials were used.
 
+### Wave 3 commands
+
+These commands cover the remaining user-callable **GrokBotService** and **DashboardService** RPCs: templates, user MCP/runtime settings, agent plugins/variables and visibility, teams, sand machines, Slack, 1Password, the form vault, virtual cards/Stripe, sandbox recreation, the public marketplace, feedback, and presence.
+
+```
+gbot-go team list [--active-only] [--json]
+gbot-go team members <team-id> [--json]
+gbot-go team admin-settings [--team-id N] [--json]
+
+gbot-go machine list [--json]
+gbot-go machine access [--json]
+gbot-go machine trial [--json]
+gbot-go machine label <machine-id> --label <text> [--json]
+gbot-go machine messages get <machine-id> [--json]
+gbot-go machine messages set <machine-id> --enabled=true|false [--json]
+
+gbot-go template create --file <json> [--json]
+gbot-go template delete <template-id> --yes [--json]
+gbot-go template visibility <template-id> --value <enum> [--json]
+gbot-go template activate-version --file <json> [--json]
+gbot-go template version --file <json> [--json]
+gbot-go template for-agent <bot> [--json]
+gbot-go template export-policy [--json]
+gbot-go template public --file <json> [--json]
+gbot-go template import-details --file <json> [--json]
+gbot-go template create-agent --file <json> [--json]
+
+gbot-go settings mcp get [--json]
+gbot-go settings mcp set --file <json> [--json]
+gbot-go settings runtime update --file <json> [--json]
+
+gbot-go admin plugins set <bot> (--file <json> | --stdin) [--json]
+gbot-go admin plugins set-variables <bot> (--file <json> | --stdin) [--json]
+gbot-go agent visibility <bot> --value <enum> [--json]
+
+gbot-go slack state <bot> [--show-secrets] [--json]
+gbot-go slack connect <bot> [--show-url] [--json]
+gbot-go slack install <bot> [--file <json>] [--show-secrets] [--json]
+gbot-go slack reinstall <bot> [--show-secrets] [--json]
+gbot-go slack uninstall <bot> --yes [--json]
+
+gbot-go onepassword state [--json]
+gbot-go onepassword begin (--file <json> | --stdin) [--show-secrets] [--json]
+gbot-go onepassword complete (--file <json> | --stdin) [--show-secrets] [--json]
+gbot-go onepassword sync [--json]
+gbot-go onepassword delete <connection-id> --yes [--json]
+
+gbot-go vault keys [--json]
+gbot-go vault list [--show-values] [--json]
+gbot-go vault upsert (--file <json> | --stdin) [--json]
+gbot-go vault delete <entry-id> --yes [--json]
+gbot-go vault form submit <bot> <entry-id> (--file <json> | --stdin) [--session <id>] [--platform <enum>] [--json]
+gbot-go vault form dismiss <bot> <entry-id> [--session <id>] [--mode <enum>] [--platform <enum>] [--json]
+
+gbot-go card raise (--file <json>) [--show-secrets] [--json]
+gbot-go card payment-methods [--show-secrets] [--json]
+
+gbot-go sandbox recreate [--file <json>] --yes [--json]
+gbot-go sandbox force-recreate --yes [--json]
+
+gbot-go marketplace list [--category <name>] [--page-size <n>] [--page-token <token>] [--json]
+gbot-go marketplace get <slug> [--slug <slug>] [--json]
+
+gbot-go feedback vote (--file <json> | --agent-id <id> --entry-id <id> --action <enum> [--categories <name>]... [--comment <text>] [--session-id <id>]) [--json]
+
+gbot-go presence report --agent-id <id> [--viewing] [--surface <name>] [--json]
+```
+
+Safety rules implemented by these commands:
+
+- **Secrets and credentials never come from argv**: complex or sensitive request bodies are read from `--file <path.json>` or `--stdin` (JSON objects keyed by proto field name), never inline on the command line. Sensitive fields (tokens, secrets, codes, keys, passwords, URLs, card numbers, vault values) are redacted by default and only revealed by an explicit `--show*` flag (`--show-secrets`, `--show-url`, `--show-values`).
+- **Destructive commands require `--yes`**: `template delete`, `slack uninstall`, `onepassword delete`, `vault delete`, `sandbox recreate`, and `sandbox force-recreate` exit `2` with a usage error unless `--yes` is passed.
+- **`--account` applies as everywhere**: all commands resolve credentials through the same global `--account <name>` selection.
+- **`--json` prints the decoded message**: with `--json` the decoded map is written as JSON; without it, a readable summary is printed.
+- **Schema-driven decoding**: Wave 3 messages are decoded by the schema-driven codec in `internal/wire/schema.go` and surfaced as `map[string]any` keyed by proto field names (printed as sorted `key: value` lines, with nested maps/lists flattened as `key.sub` / `key[i]`).
+
 ## Ported RPCs & Transport
 
 Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for unary, `Content-Type: application/connect+proto` with 5-byte `EncodeFrame`/`FrameDecoder` envelopes for server streaming, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
@@ -362,6 +438,46 @@ Ported RPCs on `aiserver.v1.GrokBotService`:
 - `aiserver.v1.GrokBotService/IssueGrokBotUserComputerCredential` — issues a computer credential (redacted unless `--show`) for `gbot-go computers credential`.
 - `aiserver.v1.GrokBotService/CancelGrokBotUserComputerRequest` — cancels a queued computer request for `gbot-go computers cancel`.
 - `aiserver.v1.GrokBotService/StatSandBoxStoreObject` — stats an account-scoped store object (`exists`, `etag`, size, last-modified) for `gbot-go store stat`.
+- `aiserver.v1.GrokBotService/CreateGrokBotTemplate` — creates a template from a JSON request and returns the template/version for `gbot-go template create`.
+- `aiserver.v1.GrokBotService/DeleteGrokBotTemplate` — deletes a template by share ID for `gbot-go template delete`.
+- `aiserver.v1.GrokBotService/SetGrokBotTemplateVisibility` — sets template visibility (unspecified/public/team) for `gbot-go template visibility`.
+- `aiserver.v1.GrokBotService/ActivateGrokBotTemplateVersion` — activates a template version for `gbot-go template activate-version`.
+- `aiserver.v1.GrokBotService/GetGrokBotTemplateVersion` — fetches a template version (active flag, blob key/URL, visibility) for `gbot-go template version`.
+- `aiserver.v1.GrokBotService/GetGrokBotTemplateForSourceAgent` — resolves the template derived from a source agent for `gbot-go template for-agent`.
+- `aiserver.v1.GrokBotService/GetGrokBotTemplateExportPolicy` — returns the template export policy and team flag for `gbot-go template export-policy`.
+- `aiserver.v1.GrokBotService/GetPublicGrokBotTemplate` — fetches a public template plus owner display name for `gbot-go template public`.
+- `aiserver.v1.GrokBotService/GetGrokBotTemplateImportDetails` — returns import details (template, blob URL, expected active version, creator) for `gbot-go template import-details`.
+- `aiserver.v1.GrokBotService/CreateGrokBotAgentFromTemplate` — creates an agent from a template for `gbot-go template create-agent`.
+- `aiserver.v1.GrokBotService/GetGrokBotUserMcpSettings` — fetches user MCP server settings and auto-review instructions for `gbot-go settings mcp get`.
+- `aiserver.v1.GrokBotService/SetGrokBotUserMcpSettings` — replaces user MCP settings from a JSON request for `gbot-go settings mcp set`.
+- `aiserver.v1.GrokBotService/UpdateGrokBotUserRuntimeSettings` — updates pinned agents, sidebar sections and onboarding flag for `gbot-go settings runtime update`.
+- `aiserver.v1.GrokBotService/SetGrokBotAgentPlugins` — replaces an agent's plugins from a JSON request for `gbot-go admin plugins set`.
+- `aiserver.v1.GrokBotService/SetGrokBotAgentPluginVariables` — sets an agent plugin's variables (redacted) for `gbot-go admin plugins set-variables`.
+- `aiserver.v1.GrokBotService/SetGrokBotAgentVisibility` — sets an agent's owner/team visibility for `gbot-go agent visibility`.
+- `aiserver.v1.GrokBotService/GetGrokBotSlackInstallState` — shows Slack install status, workspaces, manifest status and OAuth URL (redacted) for `gbot-go slack state`.
+- `aiserver.v1.GrokBotService/StartGrokBotSlackConnect` — starts the Slack connect flow and returns the connect URL (redacted unless `--show-url`) for `gbot-go slack connect`.
+- `aiserver.v1.GrokBotService/InstallGrokBotSlackApp` — installs the Slack app for a bot from an optional JSON request for `gbot-go slack install`.
+- `aiserver.v1.GrokBotService/ReinstallGrokBotSlackApp` — reinstalls or updates the Slack app for `gbot-go slack reinstall`.
+- `aiserver.v1.GrokBotService/UninstallGrokBotSlackApp` — uninstalls the Slack app (requires `--yes`) for `gbot-go slack uninstall`.
+- `aiserver.v1.GrokBotService/GetOnePasswordState` — shows 1Password connections and credential items (sensitive fields redacted) for `gbot-go onepassword state`.
+- `aiserver.v1.GrokBotService/BeginOnePasswordConnection` — begins a 1Password connection and returns a mint ticket (redacted) for `gbot-go onepassword begin`.
+- `aiserver.v1.GrokBotService/CompleteOnePasswordConnection` — completes a 1Password connection from a JSON/stdin request with the service account token (never echoed) for `gbot-go onepassword complete`.
+- `aiserver.v1.GrokBotService/SyncOnePasswordConnections` — syncs 1Password connections for `gbot-go onepassword sync`.
+- `aiserver.v1.GrokBotService/DeleteOnePasswordConnection` — deletes a 1Password connection by ID (requires `--yes`) for `gbot-go onepassword delete`.
+- `aiserver.v1.GrokBotService/ListGrokBotUserFormVaultEntries` — lists form vault entries (values redacted unless `--show-values`) for `gbot-go vault list`.
+- `aiserver.v1.GrokBotService/ListGrokBotUserFormVaultKeys` — lists form vault key names for `gbot-go vault keys`.
+- `aiserver.v1.GrokBotService/UpsertGrokBotUserFormVaultEntry` — creates or updates a form vault entry from JSON/stdin for `gbot-go vault upsert`.
+- `aiserver.v1.GrokBotService/DeleteGrokBotUserFormVaultEntry` — deletes a form vault entry by ID (requires `--yes`) for `gbot-go vault delete`.
+- `aiserver.v1.GrokBotService/SubmitGrokBotUserForm` — submits form values (from JSON/stdin) and reports accepted/refusal for `gbot-go vault form submit`.
+- `aiserver.v1.GrokBotService/DismissGrokBotUserForm` — dismisses or escalates a user form and reports accepted/refusal for `gbot-go vault form dismiss`.
+- `aiserver.v1.GrokBotService/RaiseGrokBotVirtualCard` — raises a virtual card request (approval stays in the app) for `gbot-go card raise`.
+- `aiserver.v1.GrokBotService/ListGrokBotStripeLinkPaymentMethods` — lists Stripe Link payment methods (sensitive fields redacted) for `gbot-go card payment-methods`.
+- `aiserver.v1.GrokBotService/RecreateSandBox` — recreates the sandbox with optional preserve/force flags (requires `--yes`) for `gbot-go sandbox recreate`.
+- `aiserver.v1.GrokBotService/ForceRecreateSandBox` — forcibly recreates the sandbox (requires `--yes`) for `gbot-go sandbox force-recreate`.
+- `aiserver.v1.GrokBotService/ListPublicGrokBotMarketplaceListings` — lists public marketplace listings with category/paging filters for `gbot-go marketplace list`.
+- `aiserver.v1.GrokBotService/GetPublicGrokBotMarketplaceListing` — fetches one public marketplace listing by slug for `gbot-go marketplace get`.
+- `aiserver.v1.GrokBotService/VoteGrokBotFeedback` — votes on a bot message and reports refusals for `gbot-go feedback vote`.
+- `aiserver.v1.GrokBotService/ReportGrokBotClientPresence` — reports this CLI as a viewing client for `gbot-go presence report`.
 
 Ported RPCs on `aiserver.v1.DashboardService`:
 
@@ -372,6 +488,15 @@ Ported RPCs on `aiserver.v1.DashboardService`:
 - `aiserver.v1.DashboardService/GetDailySpendByCategory` — per-day spend by category with effective limit for `gbot-go usage daily`.
 - `aiserver.v1.DashboardService/GetHardLimit` — team/per-user hard-limit settings for `gbot-go usage limit`.
 - `aiserver.v1.DashboardService/GetMe` — signed-in identity (auth/user/public IDs, email, team membership) for `gbot-go me`.
+- `aiserver.v1.DashboardService/GetTeams` — lists teams (optionally active only) with role, seats and membership type for `gbot-go team list`.
+- `aiserver.v1.DashboardService/GetTeamMembers` — lists a team's members (name, email, role, removed flag) for `gbot-go team members`.
+- `aiserver.v1.DashboardService/GetTeamAdminSettingsOrEmptyIfNotInTeam` — returns team admin settings, or an empty response when the user is not in a team, for `gbot-go team admin-settings`.
+- `aiserver.v1.DashboardService/ListSandMachines` — lists sand machines (machine ID, label, message setting) for `gbot-go machine list`.
+- `aiserver.v1.DashboardService/GetSandAccessStatus` — returns sand access status (state, purchase channel, block reason, purchasable tiers) for `gbot-go machine access`.
+- `aiserver.v1.DashboardService/GetSandTrialClaimStatus` — returns the sand trial claim status for `gbot-go machine trial`.
+- `aiserver.v1.DashboardService/UpdateSandMachineLabel` — updates a machine's label for `gbot-go machine label`.
+- `aiserver.v1.DashboardService/GetSandMachineMessagesEnabled` — reports whether messages are enabled for a machine for `gbot-go machine messages get`.
+- `aiserver.v1.DashboardService/UpdateSandMachineMessagesEnabled` — enables or disables machine messages for `gbot-go machine messages set`.
 
 Auth HTTP endpoints:
 
@@ -395,3 +520,4 @@ Auth HTTP endpoints:
 - **`store list` / `store put` schema notes (`ListSandBoxStoreObjects` / `PresignSandBoxStoreWrites`)**: Both requests are account-scoped in schema 0.51.0 (no `agent_id` or `session_id` field, matching `GetSandBoxRunState` / `EnsureSandBox` / `PresignSandBoxStoreReads`). `gbot-go store` resolves `<bot>` and its `MAIN` session (rejecting `temporal` harness bots), and `store put` supports single-PUT presigned URLs only (returning an error if the server responds with a `multipart`-only instruction instead of a PUT `url`, since `CompleteSandBoxStoreMultipartWrites` is not implemented).
 - **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/GrokBotService.proto`, `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
 - **Out of scope**: MCP server mode, `room cancel`, `SetGrokBotAgentPlugins`, multipart store uploads, and interactive VNC/RFB streaming.
+- **Wave 3 intentionally not implemented**: approval-resolution RPCs (e.g. `ResolveGrokBotVirtualCardApproval` and other auto-review/credential-request/local-tool-permission resolution methods), host/internal plumbing (sandbox host reporting, turn-finished notifications, migration internals, marketplace internal admin methods), and `Admin*` team operations are intentionally excluded. See `PARITY-REPORT.md` for the per-RPC status and reasons.
