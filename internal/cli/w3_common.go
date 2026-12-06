@@ -12,6 +12,10 @@ import (
 	"agent-bridge/internal/dashboard"
 )
 
+// Message is the schema-decoded representation of a protobuf message, keyed by
+// proto field name.
+type Message = map[string]any
+
 // dashboardClient builds a DashboardService client from the resolved account.
 func dashboardClient(opts Options) (*dashboard.Client, error) {
 	gb, err := opts.client()
