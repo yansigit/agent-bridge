@@ -146,6 +146,16 @@ gbot-go agent update my-bot --title "Lead Designer" --description "Design partne
 gbot-go agent delete my-bot
 gbot-go agent main my-bot
 gbot-go agent sessions my-bot
+
+# 13. Usage, billing and identity (`usage`, `me`; DashboardService)
+gbot-go usage sand [--json]
+gbot-go usage plan [--team-id N] [--include-pooled] [--json]
+gbot-go usage cycle [--team-id N] [--json]
+gbot-go usage events [--from RFC3339] [--to RFC3339] [--team-id N] [--user-id N] [--json]
+gbot-go usage daily [--from RFC3339] [--to RFC3339] [--group-by model|usage-type] [--spend-type on-demand|included|all] [--team-id N] [--user-id N] [--json]
+gbot-go usage limit [--team-id N] [--json]
+gbot-go me [--team-id N] [--mobile] [--json]
+gbot-go --account grok2 usage plan
 ```
 
 ### `watch` Command
@@ -209,6 +219,31 @@ gbot-go agent sessions my-bot
 - **Title suffix in list responses**: Once an agent has a `title`, `ListGrokBotAgents` formats its `name` as `"<name> · <title>"`. Both `ResolveAgent` and `ResolveAgentExact` match plain `<name>` against `"<name> · <anything>"` while keeping exact full-name matches highest priority.
 - **Empty sessions list**: On live `0.51.0`, `ListGrokBotAgentSessions` frequently returns empty even when an agent has an active session (`send`/`thread`/`watch` fall back to `""`).
 
+### `usage` and `me` Commands
+
+The `usage` subcommands and `me` call a **second Connect service**, `aiserver.v1.DashboardService`. The Connect client addresses it by service name exactly the way `GrokBotService` is addressed (see `internal/dashboard`), so the same transport, account selection (`--account`), and error handling apply.
+
+- `gbot-go usage sand [--json]`
+  - Calls `GetSandUsageStatus` (empty request) and prints the percent used, period start, next reset time, `grok_plan_label` / `cursor_plan_name`, availability flags, and `available_banked_reset_count`. Nested `SandUpgradeRecommendation` and `SandOnDemandSettings` messages are **not** decoded; repeated upgrade-recommendation entries are counted only (`upgrade_recommendation_count`).
+- `gbot-go usage plan [--team-id N] [--include-pooled] [--json]`
+  - Calls `GetCurrentPeriodUsage` and prints the billing cycle window, plan usage (total/included/bonus spend, remaining, limit, total/auto/api percent used), and `display_message` when set.
+- `gbot-go usage cycle [--team-id N] [--json]`
+  - Calls `GetMonthlyBillingCycle` and prints the cycle start/end times and days remaining.
+- `gbot-go usage events [--from RFC3339] [--to RFC3339] [--team-id N] [--user-id N] [--json]`
+  - Calls `GetAggregatedUsageEvents` and prints token totals (input, output, cache write, cache read), total cost, optional `total_request_cost`, and a per-model-intent table sorted by cost.
+- `gbot-go usage daily [--from RFC3339] [--to RFC3339] [--group-by model|usage-type] [--spend-type on-demand|included|all] [--team-id N] [--user-id N] [--json]`
+  - Calls `GetDailySpendByCategory` (defaults to the last 30 days when `--from`/`--to` are omitted) and prints per-day totals (local date, spend, tokens) plus `effective_limit` when the response carries it.
+- `gbot-go usage limit [--team-id N] [--json]`
+  - Calls `GetHardLimit` and prints the team hard limit, per-user limit, monthly per-user limit, and the usage/on-demand-spend policy flags. (`GetHardLimit` values are already dollars per the proto field naming, unlike the cents fields below.)
+- `gbot-go me [--team-id N] [--mobile] [--json]`
+  - Calls `GetMe` and prints the signed-in identity: auth/user/public IDs, email, name, team id/name, `created_at`, and enterprise/team-admin flags (`--mobile` additionally requests `has_active_mobile_session`).
+
+Output conventions:
+
+- Amounts returned by `plan`, `events`, and `daily` are in **cents**; human output converts them to dollars (e.g. `$12.34`) while `--json` keeps the raw cents fields.
+- Times are rendered in the machine's **local timezone** in human output; `--json` emits **UTC RFC3339** (the `*_time` and `*time.Time` fields are UTC) alongside raw epoch-millisecond values.
+- RPC failures print `error: <RPC name> -> HTTP <status>...` on stderr and exit `1` (e.g. `error: aiserver.v1.DashboardService/GetMe -> HTTP 401: ...`); flag and usage errors exit `2`.
+
 ## Ported RPCs & Transport
 
 Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for unary, `Content-Type: application/connect+proto` with 5-byte `EncodeFrame`/`FrameDecoder` envelopes for server streaming, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
@@ -243,6 +278,16 @@ Ported RPCs on `aiserver.v1.GrokBotService`:
 - `aiserver.v1.GrokBotService/ListSandBoxStoreObjects` — lists sandbox store object paths and sizes for `gbot-go store list`.
 - `aiserver.v1.GrokBotService/PresignSandBoxStoreWrites` — presigns object store uploads followed by HTTP PUT in `gbot-go store put`.
 
+Ported RPCs on `aiserver.v1.DashboardService`:
+
+- `aiserver.v1.DashboardService/GetSandUsageStatus` — sand usage status (percent used, period/reset timestamps, plan labels, availability) for `gbot-go usage sand`.
+- `aiserver.v1.DashboardService/GetCurrentPeriodUsage` — current billing-period usage (spend, limits, percent used) for `gbot-go usage plan`.
+- `aiserver.v1.DashboardService/GetMonthlyBillingCycle` — monthly billing cycle start/end epoch millis for `gbot-go usage cycle`.
+- `aiserver.v1.DashboardService/GetAggregatedUsageEvents` — token/cost totals plus per-model-intent aggregations for `gbot-go usage events`.
+- `aiserver.v1.DashboardService/GetDailySpendByCategory` — per-day spend by category with effective limit for `gbot-go usage daily`.
+- `aiserver.v1.DashboardService/GetHardLimit` — team/per-user hard-limit settings for `gbot-go usage limit`.
+- `aiserver.v1.DashboardService/GetMe` — signed-in identity (auth/user/public IDs, email, team membership) for `gbot-go me`.
+
 Auth HTTP endpoints:
 
 - `GET /auth/poll` (PKCE device login polling against `https://cursor.com/loginDeepControl`).
@@ -264,4 +309,4 @@ Auth HTTP endpoints:
 - **`admin plugins` notes (`GetGrokBotAgentPlugins`)**: Read-only (`SetGrokBotAgentPlugins` / `SetGrokBotAgentPluginVariables` are omitted). Calls with `include_mcp_config=false` and excludes `variables_json` and `mcp_config_json` from the decoded output struct to prevent secret leakage.
 - **`store list` / `store put` schema notes (`ListSandBoxStoreObjects` / `PresignSandBoxStoreWrites`)**: Both requests are account-scoped in schema 0.51.0 (no `agent_id` or `session_id` field, matching `GetSandBoxRunState` / `EnsureSandBox` / `PresignSandBoxStoreReads`). `gbot-go store` resolves `<bot>` and its `MAIN` session (rejecting `temporal` harness bots), and `store put` supports single-PUT presigned URLs only (returning an error if the server responds with a `multipart`-only instruction instead of a PUT `url`, since `CompleteSandBoxStoreMultipartWrites` is not implemented).
 - **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/GrokBotService.proto`, `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
-- **Out of scope**: MCP server mode, `DashboardService/GetMe`, `room cancel`, `PutGrokBotSecret`/`DeleteGrokBotSecret`, `SetGrokBotAgentPlugins`, `PutGrokBotMemoryShard`, multipart store uploads, widgets, and interactive VNC/RFB streaming.
+- **Out of scope**: MCP server mode, `room cancel`, `PutGrokBotSecret`/`DeleteGrokBotSecret`, `SetGrokBotAgentPlugins`, `PutGrokBotMemoryShard`, multipart store uploads, widgets, and interactive VNC/RFB streaming.
