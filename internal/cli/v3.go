@@ -102,6 +102,18 @@ func runStatus(ctx context.Context, args []string, opts Options) int {
 }
 
 func runComputers(ctx context.Context, args []string, opts Options) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "credential":
+			return runComputersCredential(ctx, args[1:], opts)
+		case "poll":
+			return runComputersPoll(ctx, args[1:], opts)
+		case "submit":
+			return runComputersSubmit(ctx, args[1:], opts)
+		case "cancel":
+			return runComputersCancel(ctx, args[1:], opts)
+		}
+	}
 	fs := flag.NewFlagSet("computers", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
 	jsonOut := fs.Bool("json", false, "Output JSON")
