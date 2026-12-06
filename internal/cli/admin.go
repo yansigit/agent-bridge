@@ -88,11 +88,14 @@ func printAdminUsage(w io.Writer) {
 	fmt.Fprintln(w, "  definition <bot>              Inspect agent definition metadata (AdminGetGrokBotAgentDefinition)")
 	fmt.Fprintln(w, "  todos <bot>                   List agent todos (ListGrokBotAgentTodos)")
 	fmt.Fprintln(w, "  automations [<bot>|--account] List agent or account automations")
+	fmt.Fprintln(w, "  automations delete <bot> <automation-id> [--time-zone <tz>]")
+	fmt.Fprintln(w, "  automations enable|disable <bot> <automation-id> [--time-zone <tz>]")
 	fmt.Fprintln(w, "  skills <bot>                  List agent skills (also: skills add/remove)")
 	fmt.Fprintln(w, "  secrets [<bot>]               List secret names/metadata (never prints values)")
 	fmt.Fprintln(w, "  secrets put [<bot>] --name <name> (--value-stdin | --value-file <path>) [--description <text>]")
 	fmt.Fprintln(w, "  secrets delete [<bot>] --name <name>")
 	fmt.Fprintln(w, "  memory [<bot>|--all]          List memory shard metadata")
+	fmt.Fprintln(w, "  memory put <bot> [--profile-file <path>|--profile-stdin] [--log key=file ...]")
 	fmt.Fprintln(w, "  plugins <bot>                 List agent plugins/connectors (read-only)")
 	fmt.Fprintln(w, "  capabilities                  Show runtime capabilities and user runtime settings")
 	fmt.Fprintln(w, "  templates                     List agent templates (names/ids/descriptions)")
@@ -373,6 +376,16 @@ func summarizeAutomation(a grokbot.AgentAutomation) string {
 }
 
 func runAdminAutomations(ctx context.Context, args []string, opts Options) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "delete":
+			return runAdminAutomationsDelete(ctx, args[1:], opts)
+		case "enable":
+			return runAdminAutomationsEnable(ctx, args[1:], opts)
+		case "disable":
+			return runAdminAutomationsDisable(ctx, args[1:], opts)
+		}
+	}
 	fs := flag.NewFlagSet("admin automations", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
 	accountFlag := fs.Bool("account", false, "List automations across the account (ListGrokBotAccountAutomations)")
@@ -763,6 +776,9 @@ func runAdminSecrets(ctx context.Context, args []string, opts Options) int {
 }
 
 func runAdminMemory(ctx context.Context, args []string, opts Options) int {
+	if len(args) > 0 && args[0] == "put" {
+		return runAdminMemoryPut(ctx, args[1:], opts)
+	}
 	fs := flag.NewFlagSet("admin memory", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
 	botFlag := fs.String("bot", "", "Bot name or agent ID")
