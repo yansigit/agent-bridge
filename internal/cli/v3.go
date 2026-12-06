@@ -246,6 +246,14 @@ func applySandBoxInfo(r *SandboxReport, info grokbot.SandBoxInfo) {
 }
 
 func runSandbox(ctx context.Context, args []string, opts Options) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "recreate":
+			return runSandboxRecreate(ctx, args[1:], opts)
+		case "force-recreate":
+			return runSandboxForceRecreate(ctx, args[1:], opts)
+		}
+	}
 	fs := flag.NewFlagSet("sandbox", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
 	botFlag := fs.String("bot", "", "Bot name or agent ID (defaults to account's designated main agent)")

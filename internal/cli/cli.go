@@ -250,6 +250,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runOnePassword(ctx, rest[1:], opts)
 	case "vault":
 		return runVault(ctx, rest[1:], opts)
+	case "card":
+		return runCard(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -259,7 +261,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword", "vault":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword", "vault", "card":
 		return true
 	default:
 		return false
@@ -299,6 +301,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  slack <subcommand>            Manage the Slack app for a bot (state, connect, install, reinstall, uninstall)")
 	fmt.Fprintln(w, "  onepassword <subcommand>      Manage 1Password connections (state, begin, complete, sync, delete)")
 	fmt.Fprintln(w, "  vault <subcommand>            Manage the form vault and submit/dismiss user forms (keys, list, upsert, delete, form)")
+	fmt.Fprintln(w, "  card <subcommand>             Raise virtual card requests and list Stripe Link payment methods (raise, payment-methods)")
 }
 
 func runAccounts(args []string, opts Options) int {
