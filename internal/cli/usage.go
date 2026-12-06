@@ -22,6 +22,7 @@ func printUsageUsage(w io.Writer) {
 	fmt.Fprintln(w, "  cycle   Show monthly billing cycle (start/end, days remaining)")
 	fmt.Fprintln(w, "  events  Show aggregated usage events (totals plus per-model cost breakdown)")
 	fmt.Fprintln(w, "  daily   Show daily spend by category (per-day totals plus effective limit)")
+	fmt.Fprintln(w, "  limit   Show hard limit settings (team limit, per-user limit, usage flags)")
 }
 
 func runUsage(ctx context.Context, args []string, opts Options) int {
@@ -43,6 +44,8 @@ func runUsage(ctx context.Context, args []string, opts Options) int {
 		return runUsageEvents(ctx, args[1:], opts)
 	case "daily":
 		return runUsageDaily(ctx, args[1:], opts)
+	case "limit":
+		return runUsageLimit(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown usage subcommand %q\n\n", args[0])
 		printUsageUsage(opts.stderr())
@@ -478,5 +481,61 @@ func runUsageDaily(ctx context.Context, args []string, opts Options) int {
 	if spend.EffectiveLimitCents != nil {
 		fmt.Fprintf(out, "effective_limit: %s\n", formatCentsUSD(*spend.EffectiveLimitCents))
 	}
+	return 0
+}
+
+func runUsageLimit(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("usage limit", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	teamIDFlag := fs.Int("team-id", 0, "Team ID")
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go usage limit [--team-id N] [--json]")
+		return 2
+	}
+
+	var setFlags = make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		setFlags[f.Name] = true
+	})
+
+	var req dashboard.HardLimitRequest
+	if setFlags["team-id"] {
+		v := int32(*teamIDFlag)
+		req.TeamID = &v
+	}
+
+	gb, err := opts.client()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	client := dashboard.NewClient(gb.RPC)
+
+	limit, err := client.GetHardLimit(ctx, req)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), limit)
+		return 0
+	}
+
+	out := opts.stdout()
+	fmt.Fprintf(out, "hard_limit: $%d\n", limit.HardLimit)
+	perUser := "n/a"
+	if limit.HardLimitPerUser != nil {
+		perUser = fmt.Sprintf("$%d", *limit.HardLimitPerUser)
+	}
+	fmt.Fprintf(out, "hard_limit_per_user: %s\n", perUser)
+	fmt.Fprintf(out, "per_user_monthly_limit_dollars: %d\n", limit.PerUserMonthlyLimitDollars)
+	fmt.Fprintf(out, "no_usage_based_allowed: %t\n", limit.NoUsageBasedAllowed)
+	fmt.Fprintf(out, "is_dynamic_team_limit: %t\n", limit.IsDynamicTeamLimit)
+	fmt.Fprintf(out, "on_demand_spend_disabled_by_organization: %t\n", limit.OnDemandSpendDisabledByOrganization)
 	return 0
 }

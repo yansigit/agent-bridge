@@ -1045,3 +1045,188 @@ func TestCLIUsageDailyRPCError(t *testing.T) {
 		t.Fatalf("stderr missing RPC name: %q", errStr)
 	}
 }
+
+const (
+	usageLimitLimit         = int32(500)
+	usageLimitPerUser       = int32(100)
+	usageLimitMonthly       = int32(50)
+	usageLimitPromoCents    = int32(2500)
+	usageLimitPromoDays     = int32(30)
+	usageLimitBudgetDollars = int32(75)
+)
+
+// buildUsageLimitFixture encodes a GetHardLimitResponse with every field
+// number 1-12 set, plus an unknown field (99).
+func buildUsageLimitFixture() []byte {
+	var b []byte
+	b = wire.AppendOptionalInt64Field(b, 1, int64(usageLimitLimit))
+	b = wire.AppendBoolField(b, 2, true)
+	b = wire.AppendOptionalInt64Field(b, 3, int64(usageLimitPerUser))
+	b = wire.AppendOptionalInt64Field(b, 4, int64(usageLimitMonthly))
+	b = wire.AppendBoolField(b, 5, true)
+	b = wire.AppendBoolField(b, 6, true)
+	b = wire.AppendBoolField(b, 7, true)
+	b = wire.AppendOptionalInt64Field(b, 8, int64(usageLimitPromoCents))
+	b = wire.AppendOptionalInt64Field(b, 9, int64(usageLimitPromoDays))
+	b = wire.AppendBoolField(b, 10, true)
+	b = wire.AppendOptionalInt64Field(b, 11, int64(usageLimitBudgetDollars))
+	b = wire.AppendOptionalBoolField(b, 12, true)
+	b = wire.AppendUint64Field(b, 99, 7) // unknown field: safely ignored
+	return b
+}
+
+// buildUsageLimitNoPerUserFixture encodes a GetHardLimitResponse without the
+// optional per-user limit fields.
+func buildUsageLimitNoPerUserFixture() []byte {
+	var b []byte
+	b = wire.AppendOptionalInt64Field(b, 1, int64(usageLimitLimit))
+	b = wire.AppendOptionalInt64Field(b, 4, int64(usageLimitMonthly))
+	return b
+}
+
+func TestCLIUsageLimit(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/"+dashboard.ServiceDashboard+"/GetHardLimit" {
+			t.Fatalf("unexpected RPC path: %s", r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		if len(body) != 0 {
+			t.Fatalf("request body = %x, want empty", body)
+		}
+		_, _ = w.Write(buildUsageLimitFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	if code := Run(context.Background(), []string{"usage", "limit"}, opts); code != 0 {
+		t.Fatalf("usage limit exited %d: %s", code, errBuf.String())
+	}
+	txt := out.String()
+	for _, want := range []string{
+		"hard_limit: $500",
+		"hard_limit_per_user: $100",
+		"per_user_monthly_limit_dollars: 50",
+		"no_usage_based_allowed: true",
+		"is_dynamic_team_limit: true",
+		"on_demand_spend_disabled_by_organization: true",
+	} {
+		if !strings.Contains(txt, want) {
+			t.Fatalf("usage limit output missing %q:\n%s", want, txt)
+		}
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "limit", "--json"}, opts); code != 0 {
+		t.Fatalf("usage limit --json exited %d: %s", code, errBuf.String())
+	}
+	var back dashboard.HardLimit
+	if err := json.Unmarshal(out.Bytes(), &back); err != nil {
+		t.Fatalf("unmarshal usage limit json: %v\n%s", err, out.String())
+	}
+	if back.HardLimit != usageLimitLimit || back.PerUserMonthlyLimitDollars != usageLimitMonthly {
+		t.Fatalf("unexpected scalars: %+v", back)
+	}
+	if !back.NoUsageBasedAllowed || !back.IsDynamicTeamLimit || !back.OnDemandSpendDisabledByOrganization {
+		t.Fatalf("unexpected flags: %+v", back)
+	}
+	if !back.HasPendingSetupOnboardingCreditClaim || !back.IsSetupPromoActive {
+		t.Fatalf("unexpected promo flags: %+v", back)
+	}
+	if back.HardLimitPerUser == nil || *back.HardLimitPerUser != usageLimitPerUser {
+		t.Fatalf("HardLimitPerUser = %v, want %d", back.HardLimitPerUser, usageLimitPerUser)
+	}
+	if back.SetupPromoAmountCents == nil || *back.SetupPromoAmountCents != usageLimitPromoCents {
+		t.Fatalf("SetupPromoAmountCents = %v, want %d", back.SetupPromoAmountCents, usageLimitPromoCents)
+	}
+	if back.SetupPromoCreditValidityDays == nil || *back.SetupPromoCreditValidityDays != usageLimitPromoDays {
+		t.Fatalf("SetupPromoCreditValidityDays = %v, want %d", back.SetupPromoCreditValidityDays, usageLimitPromoDays)
+	}
+	if back.PerUserFirstPartyModelsAdditionalBudgetDollars == nil || *back.PerUserFirstPartyModelsAdditionalBudgetDollars != usageLimitBudgetDollars {
+		t.Fatalf("PerUserFirstPartyModelsAdditionalBudgetDollars = %v, want %d", back.PerUserFirstPartyModelsAdditionalBudgetDollars, usageLimitBudgetDollars)
+	}
+	if back.PerUserFirstPartyModelsAdditionalBudgetUnlimited == nil || !*back.PerUserFirstPartyModelsAdditionalBudgetUnlimited {
+		t.Fatalf("PerUserFirstPartyModelsAdditionalBudgetUnlimited = %v, want true", back.PerUserFirstPartyModelsAdditionalBudgetUnlimited)
+	}
+}
+
+func TestCLIUsageLimitNoPerUser(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(buildUsageLimitNoPerUserFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	if code := Run(context.Background(), []string{"usage", "limit"}, opts); code != 0 {
+		t.Fatalf("usage limit exited %d: %s", code, errBuf.String())
+	}
+	txt := out.String()
+	for _, want := range []string{
+		"hard_limit: $500",
+		"hard_limit_per_user: n/a",
+		"per_user_monthly_limit_dollars: 50",
+		"no_usage_based_allowed: false",
+		"is_dynamic_team_limit: false",
+		"on_demand_spend_disabled_by_organization: false",
+	} {
+		if !strings.Contains(txt, want) {
+			t.Fatalf("usage limit output missing %q:\n%s", want, txt)
+		}
+	}
+}
+
+func TestCLIUsageLimitTeamID(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		gotBody, err = io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		_, _ = w.Write(buildUsageLimitFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	if code := Run(context.Background(), []string{"usage", "limit", "--team-id", "5"}, opts); code != 0 {
+		t.Fatalf("usage limit --team-id 5 exited %d: %s", code, errBuf.String())
+	}
+	if want := []byte{0x08, 0x05}; string(gotBody) != string(want) {
+		t.Fatalf("request body = %x, want %x", gotBody, want)
+	}
+}
+
+func TestCLIUsageLimitRPCError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"code":"internal","message":"boom"}`))
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	code := Run(context.Background(), []string{"usage", "limit"}, opts)
+	if code != 1 {
+		t.Fatalf("usage limit on RPC error exited %d, want 1", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout on RPC error, got %q", out.String())
+	}
+	errStr := errBuf.String()
+	if !strings.HasPrefix(errStr, "error: ") {
+		t.Fatalf("stderr should start with \"error: \": %q", errStr)
+	}
+	if !strings.Contains(errStr, "aiserver.v1.DashboardService/GetHardLimit") {
+		t.Fatalf("stderr missing RPC name: %q", errStr)
+	}
+}
