@@ -10,15 +10,15 @@ import (
 // spec/proto/aiserver/v1/types.proto. Declarations are ordered dependencies
 // first so message references are initialized before use.
 
-var schemaIndefinite = &wire.Schema{Name: "Indefinite", Fields: []wire.FieldSpec{}}
+var schemaDataRetentionPolicy_Indefinite = &wire.Schema{Name: "DataRetentionPolicy.Indefinite", Fields: []wire.FieldSpec{}}
 
-var schemaLimited = &wire.Schema{Name: "Limited", Fields: []wire.FieldSpec{
+var schemaDataRetentionPolicy_Limited = &wire.Schema{Name: "DataRetentionPolicy.Limited", Fields: []wire.FieldSpec{
 	{Num: 1, Name: "hours", Kind: wire.KUint32},
 }}
 
 var schemaDataRetentionPolicy = &wire.Schema{Name: "DataRetentionPolicy", Fields: []wire.FieldSpec{
-	{Num: 1, Name: "indefinite", Kind: wire.KMessage, Msg: schemaIndefinite},
-	{Num: 2, Name: "limited", Kind: wire.KMessage, Msg: schemaLimited},
+	{Num: 1, Name: "indefinite", Kind: wire.KMessage, Msg: schemaDataRetentionPolicy_Indefinite},
+	{Num: 2, Name: "limited", Kind: wire.KMessage, Msg: schemaDataRetentionPolicy_Limited},
 }}
 
 var schemaAutoRunSandboxingControls = &wire.Schema{Name: "AutoRunSandboxingControls", Fields: []wire.FieldSpec{

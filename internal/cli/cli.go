@@ -252,6 +252,12 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runVault(ctx, rest[1:], opts)
 	case "card":
 		return runCard(ctx, rest[1:], opts)
+	case "marketplace":
+		return runMarketplace(ctx, rest[1:], opts)
+	case "feedback":
+		return runFeedback(ctx, rest[1:], opts)
+	case "presence":
+		return runPresence(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -261,7 +267,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword", "vault", "card":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword", "vault", "card", "marketplace", "feedback", "presence":
 		return true
 	default:
 		return false
@@ -302,6 +308,9 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  onepassword <subcommand>      Manage 1Password connections (state, begin, complete, sync, delete)")
 	fmt.Fprintln(w, "  vault <subcommand>            Manage the form vault and submit/dismiss user forms (keys, list, upsert, delete, form)")
 	fmt.Fprintln(w, "  card <subcommand>             Raise virtual card requests and list Stripe Link payment methods (raise, payment-methods)")
+	fmt.Fprintln(w, "  marketplace <subcommand>      Browse public marketplace listings (list, get)")
+	fmt.Fprintln(w, "  feedback <subcommand>         Vote on bot messages (vote)")
+	fmt.Fprintln(w, "  presence <subcommand>         Report this CLI as a viewing client (report; not automatic)")
 }
 
 func runAccounts(args []string, opts Options) int {
