@@ -342,7 +342,7 @@ var sidebarScrollerJS = `(()=>{const rows=document.querySelectorAll(` +
 	`return document.scrollingElement||document.documentElement})()`
 
 var (
-	scrollSidebarTopJS = `(()=>{const sc=` + sidebarScrollerJS + `;if(sc)sc.scrollTop=0;return true})()`
+	scrollSidebarTopJS  = `(()=>{const sc=` + sidebarScrollerJS + `;if(sc)sc.scrollTop=0;return true})()`
 	scrollSidebarStepJS = `(()=>{const sc=` + sidebarScrollerJS + `;` +
 		`if(!sc)return JSON.stringify({top:0,max:0});` +
 		`sc.scrollTop=sc.scrollTop+sc.clientHeight;` +
