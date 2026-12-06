@@ -16,6 +16,7 @@ func printTeamUsage(w io.Writer) {
 	fmt.Fprintln(w, "Subcommands:")
 	fmt.Fprintln(w, "  list [--active-only] [--json]   List teams on the account")
 	fmt.Fprintln(w, "  members <team-id> [--json]      List the members of a team")
+	fmt.Fprintln(w, "  admin-settings [--team-id N] [--json]   Show team admin settings")
 }
 
 func runTeam(ctx context.Context, args []string, opts Options) int {
@@ -31,6 +32,8 @@ func runTeam(ctx context.Context, args []string, opts Options) int {
 		return runTeamList(ctx, args[1:], opts)
 	case "members":
 		return runTeamMembers(ctx, args[1:], opts)
+	case "admin-settings":
+		return runTeamAdminSettings(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown team subcommand %q\n\n", args[0])
 		printTeamUsage(opts.stderr())
@@ -184,5 +187,45 @@ func messageInt32(m map[string]any, key string) int32 {
 	case int:
 		return int32(v)
 	}
+	return 0
+}
+
+func runTeamAdminSettings(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("team admin-settings", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	teamIDFlag := fs.Int("team-id", 0, "Team ID (defaults to the current team)")
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go team admin-settings [--team-id N] [--json]")
+		return 2
+	}
+
+	var teamID *int32
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "team-id" {
+			v := int32(*teamIDFlag)
+			teamID = &v
+		}
+	})
+
+	client, err := dashboardClient(opts)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	res, err := client.GetTeamAdminSettings(ctx, teamID)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), res)
+		return 0
+	}
+	printMap(opts.stdout(), res)
 	return 0
 }
