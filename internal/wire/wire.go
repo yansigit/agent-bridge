@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"time"
 )
 
 // Protobuf wire types.
@@ -197,4 +198,74 @@ func Decode(data []byte, fn func(Field) error) error {
 		}
 	}
 	return nil
+}
+
+// Timestamp represents a google.protobuf.Timestamp message.
+type Timestamp struct {
+	Seconds int64
+	Nanos   int32
+}
+
+// Time converts the Timestamp to a UTC time.Time.
+func (ts Timestamp) Time() time.Time {
+	return time.Unix(ts.Seconds, int64(ts.Nanos)).UTC()
+}
+
+// DecodeTimestamp decodes a google.protobuf.Timestamp message
+// (field 1 seconds int64 varint, field 2 nanos int32 varint),
+// ignoring unknown fields.
+func DecodeTimestamp(b []byte) (Timestamp, error) {
+	var ts Timestamp
+	err := Decode(b, func(f Field) error {
+		switch f.Num {
+		case 1:
+			ts.Seconds = Int64(f)
+		case 2:
+			ts.Nanos = Int32(f)
+		}
+		return nil
+	})
+	return ts, err
+}
+
+// AppendTimestampField appends a google.protobuf.Timestamp embedded message field,
+// skipping it when both seconds and nanos are zero.
+func AppendTimestampField(dst []byte, fieldNum uint32, ts Timestamp) []byte {
+	var inner []byte
+	inner = AppendInt64Field(inner, 1, ts.Seconds)
+	inner = AppendInt64Field(inner, 2, int64(ts.Nanos))
+	return AppendBytesField(dst, fieldNum, inner)
+}
+
+// Float64 returns the double value of a TypeI64 field (little endian), or 0 for
+// any other wire type.
+func Float64(f Field) float64 {
+	if f.WireType != TypeI64 || len(f.Bytes) != 8 {
+		return 0
+	}
+	return math.Float64frombits(binary.LittleEndian.Uint64(f.Bytes))
+}
+
+// AppendDoubleField appends a double (TypeI64, little endian) field unconditionally.
+func AppendDoubleField(dst []byte, fieldNum uint32, v float64) []byte {
+	dst = AppendTag(dst, fieldNum, TypeI64)
+	var buf [8]byte
+	binary.LittleEndian.PutUint64(buf[:], math.Float64bits(v))
+	return append(dst, buf[:]...)
+}
+
+// AppendOptionalInt64Field appends an int64 varint field unconditionally.
+func AppendOptionalInt64Field(dst []byte, fieldNum uint32, v int64) []byte {
+	dst = AppendTag(dst, fieldNum, TypeVarint)
+	return AppendVarint(dst, uint64(v))
+}
+
+// Int32 returns a varint field value as int32.
+func Int32(f Field) int32 {
+	return int32(f.Varint)
+}
+
+// Int64 returns a varint field value as int64.
+func Int64(f Field) int64 {
+	return int64(f.Varint)
 }

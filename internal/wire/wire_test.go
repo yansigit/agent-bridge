@@ -1,6 +1,10 @@
 package wire
 
-import "testing"
+import (
+	"errors"
+	"testing"
+	"time"
+)
 
 func TestRoundtripAndSkipUnknown(t *testing.T) {
 	var buf []byte
@@ -61,5 +65,141 @@ func TestDecodeTruncated(t *testing.T) {
 	bad = append(bad, 'a', 'b')
 	if err := Decode(bad, func(Field) error { return nil }); err == nil {
 		t.Fatal("expected error on truncated payload")
+	}
+}
+
+func TestTimestampRoundtrip(t *testing.T) {
+	ts := Timestamp{Seconds: 1700000000, Nanos: 123456789}
+	var buf []byte
+	buf = AppendTimestampField(buf, 2, ts)
+	buf = AppendTimestampField(buf, 3, Timestamp{}) // zero value is omitted
+
+	var gotSet bool
+	var sawZero bool
+	err := Decode(buf, func(f Field) error {
+		switch f.Num {
+		case 2:
+			got, err := DecodeTimestamp(f.Bytes)
+			if err != nil {
+				return err
+			}
+			if got != ts {
+				t.Fatalf("timestamp roundtrip = %+v, want %+v", got, ts)
+			}
+			gotSet = true
+		case 3:
+			sawZero = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Decode failed: %v", err)
+	}
+	if !gotSet {
+		t.Fatal("field 2 with timestamp not decoded")
+	}
+	if sawZero {
+		t.Fatal("zero timestamp should be omitted on the wire")
+	}
+
+	want := time.Unix(1700000000, 123456789).UTC()
+	got := ts.Time()
+	if !got.Equal(want) || got.Location() != time.UTC {
+		t.Fatalf("Time() = %v, want %v", got, want)
+	}
+}
+
+func TestDecodeTimestampUnknownFieldsSkipped(t *testing.T) {
+	var inner []byte
+	inner = AppendTag(inner, 9, TypeVarint) // unknown varint
+	inner = AppendVarint(inner, 7)
+	inner = AppendInt64Field(inner, 1, 1700000000)
+	inner = AppendTag(inner, 10, TypeI64) // unknown fixed64
+	inner = append(inner, 1, 2, 3, 4, 5, 6, 7, 8)
+	inner = AppendTag(inner, 11, TypeBytes) // unknown length-delimited
+	inner = AppendVarint(inner, 3)
+	inner = append(inner, 'x', 'y', 'z')
+	inner = AppendTag(inner, 12, TypeI32) // unknown fixed32
+	inner = append(inner, 9, 10, 11, 12)
+	inner = AppendInt64Field(inner, 2, 555)
+
+	got, err := DecodeTimestamp(inner)
+	if err != nil {
+		t.Fatalf("DecodeTimestamp: %v", err)
+	}
+	if got.Seconds != 1700000000 || got.Nanos != 555 {
+		t.Fatalf("decoded %+v, want seconds=1700000000 nanos=555", got)
+	}
+}
+
+func TestDecodeTimestampTruncated(t *testing.T) {
+	bad := AppendTag(nil, 9, TypeBytes)
+	bad = AppendVarint(bad, 10)
+	bad = append(bad, 'a', 'b')
+	if _, err := DecodeTimestamp(bad); !errors.Is(err, ErrTruncated) {
+		t.Fatalf("expected ErrTruncated, got %v", err)
+	}
+}
+
+func TestDoubleRoundtrip(t *testing.T) {
+	var buf []byte
+	buf = AppendDoubleField(buf, 3, 42.5)
+	buf = AppendDoubleField(buf, 4, 0) // emitted even when zero
+
+	var got3 float64
+	var saw4 bool
+	err := Decode(buf, func(f Field) error {
+		switch f.Num {
+		case 3:
+			got3 = Float64(f)
+		case 4:
+			saw4 = true
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Decode failed: %v", err)
+	}
+	if got3 != 42.5 {
+		t.Fatalf("Float64 = %v, want 42.5", got3)
+	}
+	if !saw4 {
+		t.Fatal("zero double should still be emitted")
+	}
+	if Float64(Field{Num: 1, WireType: TypeVarint, Varint: 99}) != 0 {
+		t.Fatal("Float64 on non-I64 field should return 0")
+	}
+}
+
+func TestAppendOptionalInt64FieldAndCasts(t *testing.T) {
+	var buf []byte
+	buf = AppendOptionalInt64Field(buf, 5, 0) // emitted even when zero
+	buf = AppendOptionalInt64Field(buf, 6, -2)
+
+	var got5 int64
+	var got6 int64
+	err := Decode(buf, func(f Field) error {
+		switch f.Num {
+		case 5:
+			got5 = Int64(f)
+		case 6:
+			got6 = Int64(f)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Decode failed: %v", err)
+	}
+	if got5 != 0 {
+		t.Fatalf("field 5 = %d, want 0", got5)
+	}
+	if got6 != -2 {
+		t.Fatalf("field 6 = %d, want -2", got6)
+	}
+	if Int32(Field{Varint: 4294967295}) != -1 {
+		t.Fatal("Int32 cast mismatch")
+	}
+	if Int64(Field{Varint: 42}) != 42 {
+		t.Fatal("Int64 cast mismatch")
 	}
 }
