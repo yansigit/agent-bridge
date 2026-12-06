@@ -90,6 +90,8 @@ func printAdminUsage(w io.Writer) {
 	fmt.Fprintln(w, "  automations [<bot>|--account] List agent or account automations")
 	fmt.Fprintln(w, "  skills <bot>                  List agent skills (also: skills add/remove)")
 	fmt.Fprintln(w, "  secrets [<bot>]               List secret names/metadata (never prints values)")
+	fmt.Fprintln(w, "  secrets put [<bot>] --name <name> (--value-stdin | --value-file <path>) [--description <text>]")
+	fmt.Fprintln(w, "  secrets delete [<bot>] --name <name>")
 	fmt.Fprintln(w, "  memory [<bot>|--all]          List memory shard metadata")
 	fmt.Fprintln(w, "  plugins <bot>                 List agent plugins/connectors (read-only)")
 	fmt.Fprintln(w, "  capabilities                  Show runtime capabilities and user runtime settings")
@@ -698,6 +700,14 @@ func runAdminSkillsRemove(ctx context.Context, args []string, opts Options) int 
 }
 
 func runAdminSecrets(ctx context.Context, args []string, opts Options) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "put":
+			return runAdminSecretsPut(ctx, args[1:], opts)
+		case "delete":
+			return runAdminSecretsDelete(ctx, args[1:], opts)
+		}
+	}
 	fs := flag.NewFlagSet("admin secrets", flag.ContinueOnError)
 	fs.SetOutput(opts.stderr())
 	botFlag := fs.String("bot", "", "Bot name or agent ID (ListGrokBotSecretsRequest.id)")
