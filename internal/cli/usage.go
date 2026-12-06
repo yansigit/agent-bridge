@@ -21,6 +21,7 @@ func printUsageUsage(w io.Writer) {
 	fmt.Fprintln(w, "  plan    Show current period usage (billing cycle, spend amounts, limits)")
 	fmt.Fprintln(w, "  cycle   Show monthly billing cycle (start/end, days remaining)")
 	fmt.Fprintln(w, "  events  Show aggregated usage events (totals plus per-model cost breakdown)")
+	fmt.Fprintln(w, "  daily   Show daily spend by category (per-day totals plus effective limit)")
 }
 
 func runUsage(ctx context.Context, args []string, opts Options) int {
@@ -40,6 +41,8 @@ func runUsage(ctx context.Context, args []string, opts Options) int {
 		return runUsageCycle(ctx, args[1:], opts)
 	case "events":
 		return runUsageEvents(ctx, args[1:], opts)
+	case "daily":
+		return runUsageDaily(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown usage subcommand %q\n\n", args[0])
 		printUsageUsage(opts.stderr())
@@ -348,5 +351,132 @@ func runUsageEvents(ctx context.Context, args []string, opts Options) int {
 		fmt.Fprintf(tw, "%s\t%d\t%d\t%s\n", agg.ModelIntent, agg.InputTokens, agg.OutputTokens, formatDoubleCentsUSD(agg.TotalCents))
 	}
 	_ = tw.Flush()
+	return 0
+}
+
+// usageDailyJSON is the `usage daily --json` payload: the decoded response
+// plus the derived per-day totals.
+type usageDailyJSON struct {
+	dashboard.DailySpend
+	DayTotals []dashboard.DayTotal `json:"day_totals"`
+}
+
+func runUsageDaily(ctx context.Context, args []string, opts Options) int {
+	fs := flag.NewFlagSet("usage daily", flag.ContinueOnError)
+	fs.SetOutput(opts.stderr())
+	fromFlag := fs.String("from", "", "Start date (RFC3339); defaults to 30 days before now")
+	toFlag := fs.String("to", "", "End date (RFC3339); defaults to now")
+	groupByFlag := fs.String("group-by", "", "Category grouping (model|usage-type)")
+	spendTypeFlag := fs.String("spend-type", "", "Spend type (on-demand|included|all)")
+	teamIDFlag := fs.Int("team-id", 0, "Team ID")
+	userIDFlag := fs.Int("user-id", 0, "User ID")
+	jsonOut := fs.Bool("json", false, "Output JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintln(opts.stderr(), "usage: gbot-go usage daily [--from RFC3339] [--to RFC3339] [--group-by model|usage-type] [--spend-type on-demand|included|all] [--team-id N] [--user-id N] [--json]")
+		return 2
+	}
+
+	nowFn := opts.Now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	now := nowFn()
+
+	var req dashboard.DailySpendRequest
+	if *fromFlag != "" {
+		fromTime, err := time.Parse(time.RFC3339, *fromFlag)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: invalid --from %q: %v\n", *fromFlag, err)
+			return 2
+		}
+		req.PeriodStartMs = fromTime.UnixMilli()
+	} else {
+		req.PeriodStartMs = now.Add(-30 * 24 * time.Hour).UnixMilli()
+	}
+	if *toFlag != "" {
+		toTime, err := time.Parse(time.RFC3339, *toFlag)
+		if err != nil {
+			fmt.Fprintf(opts.stderr(), "error: invalid --to %q: %v\n", *toFlag, err)
+			return 2
+		}
+		req.PeriodEndMs = toTime.UnixMilli()
+	} else {
+		req.PeriodEndMs = now.UnixMilli()
+	}
+
+	switch *groupByFlag {
+	case "":
+	case "model":
+		req.GroupBy = dashboard.SpendGroupByCategoryModel
+	case "usage-type":
+		req.GroupBy = dashboard.SpendGroupByCategoryUsageType
+	default:
+		fmt.Fprintf(opts.stderr(), "error: invalid --group-by %q (want \"model\" or \"usage-type\")\n", *groupByFlag)
+		return 2
+	}
+
+	switch *spendTypeFlag {
+	case "":
+	case "on-demand":
+		v := dashboard.SpendTypeOnDemand
+		req.SpendType = &v
+	case "included":
+		v := dashboard.SpendTypeIncluded
+		req.SpendType = &v
+	case "all":
+		v := dashboard.SpendTypeAll
+		req.SpendType = &v
+	default:
+		fmt.Fprintf(opts.stderr(), "error: invalid --spend-type %q (want \"on-demand\", \"included\" or \"all\")\n", *spendTypeFlag)
+		return 2
+	}
+
+	var setFlags = make(map[string]bool)
+	fs.Visit(func(f *flag.Flag) {
+		setFlags[f.Name] = true
+	})
+	if setFlags["team-id"] {
+		v := int32(*teamIDFlag)
+		req.TeamID = &v
+	}
+	if setFlags["user-id"] {
+		v := int32(*userIDFlag)
+		req.UserID = &v
+	}
+
+	gb, err := opts.client()
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+	client := dashboard.NewClient(gb.RPC)
+
+	spend, err := client.GetDailySpendByCategory(ctx, req)
+	if err != nil {
+		fmt.Fprintf(opts.stderr(), "error: %v\n", err)
+		return 1
+	}
+
+	totals := spend.DayTotals()
+	if totals == nil {
+		totals = []dashboard.DayTotal{}
+	}
+
+	if *jsonOut {
+		writeJSON(opts.stdout(), usageDailyJSON{DailySpend: spend, DayTotals: totals})
+		return 0
+	}
+
+	out := opts.stdout()
+	for _, dt := range totals {
+		date := time.UnixMilli(dt.Day).Local().Format("2006-01-02")
+		fmt.Fprintf(out, "%s  spend: %s  tokens: %d\n", date, formatCentsUSD(dt.SpendCents), dt.TotalTokens)
+	}
+	if spend.EffectiveLimitCents != nil {
+		fmt.Fprintf(out, "effective_limit: %s\n", formatCentsUSD(*spend.EffectiveLimitCents))
+	}
 	return 0
 }

@@ -771,3 +771,277 @@ func TestCLIUsageEventsRPCError(t *testing.T) {
 		t.Fatalf("stderr missing RPC name: %q", errStr)
 	}
 }
+
+const (
+	usageDailyDay1Ms = int64(1762300400000) // 2026-11-05T05:53:20Z
+	usageDailyDay2Ms = usageDailyDay1Ms + 24*60*60*1000
+	usageDailyNowMs  = int64(1764986000000) // 2026-12-06T01:53:20Z
+)
+
+// buildUsageDailyEntry encodes a DailySpendByCategory message.
+func buildUsageDailyEntry(day int64, category string, spendCents int64, tokens int64) []byte {
+	var b []byte
+	b = wire.AppendInt64Field(b, 1, day)
+	b = wire.AppendStringField(b, 2, category)
+	b = wire.AppendInt64Field(b, 3, spendCents)
+	b = wire.AppendInt64Field(b, 4, tokens)
+	return b
+}
+
+// buildUsageDailyFixture encodes a GetDailySpendByCategoryResponse with two
+// entries for day 1 and one for day 2, plus categories, an effective limit
+// and an unknown field (99).
+func buildUsageDailyFixture() []byte {
+	var b []byte
+	b = wire.AppendBytesField(b, 1, buildUsageDailyEntry(usageDailyDay1Ms, "grok-4", 1234, 4500))
+	b = wire.AppendBytesField(b, 1, buildUsageDailyEntry(usageDailyDay1Ms, "auto", 50, 900))
+	b = wire.AppendBytesField(b, 1, buildUsageDailyEntry(usageDailyDay2Ms, "grok-4", 100, 200))
+	b = wire.AppendStringField(b, 2, "grok-4")
+	b = wire.AppendStringField(b, 2, "auto")
+	b = wire.AppendOptionalInt64Field(b, 3, 1500)
+	b = wire.AppendUint64Field(b, 99, 7) // unknown field: safely ignored
+	return b
+}
+
+func TestCLIUsageDaily(t *testing.T) {
+	var gotPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		_, _ = w.Write(buildUsageDailyFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+	opts.Now = func() time.Time { return time.UnixMilli(usageDailyNowMs) }
+
+	if code := Run(context.Background(), []string{"usage", "daily"}, opts); code != 0 {
+		t.Fatalf("usage daily exited %d: %s", code, errBuf.String())
+	}
+	if gotPath != "/"+dashboard.ServiceDashboard+"/GetDailySpendByCategory" {
+		t.Fatalf("unexpected RPC path: %s", gotPath)
+	}
+	txt := out.String()
+	date1 := time.UnixMilli(usageDailyDay1Ms).Local().Format("2006-01-02")
+	date2 := time.UnixMilli(usageDailyDay2Ms).Local().Format("2006-01-02")
+	for _, want := range []string{
+		date1 + "  spend: $12.84  tokens: 5400",
+		date2 + "  spend: $1.00  tokens: 200",
+		"effective_limit: $15.00",
+	} {
+		if !strings.Contains(txt, want) {
+			t.Fatalf("usage daily output missing %q:\n%s", want, txt)
+		}
+	}
+	if strings.Index(txt, date1) > strings.Index(txt, date2) {
+		t.Fatalf("daily rows not sorted ascending by day:\n%s", txt)
+	}
+}
+
+func TestCLIUsageDailyJSON(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(buildUsageDailyFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+	opts.Now = func() time.Time { return time.UnixMilli(usageDailyNowMs) }
+
+	if code := Run(context.Background(), []string{"usage", "daily", "--json"}, opts); code != 0 {
+		t.Fatalf("usage daily --json exited %d: %s", code, errBuf.String())
+	}
+	var back struct {
+		DailySpend          []dashboard.DailySpendByCategory `json:"daily_spend"`
+		Categories          []string                         `json:"categories"`
+		EffectiveLimitCents *int32                           `json:"effective_limit_cents"`
+		DayTotals           []dashboard.DayTotal             `json:"day_totals"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &back); err != nil {
+		t.Fatalf("unmarshal usage daily json: %v\n%s", err, out.String())
+	}
+	if len(back.DailySpend) != 3 {
+		t.Fatalf("daily_spend = %d entries, want 3", len(back.DailySpend))
+	}
+	if back.DailySpend[0].Category != "grok-4" || back.DailySpend[0].SpendCents != 1234 || back.DailySpend[0].TotalTokens != 4500 {
+		t.Fatalf("unexpected first entry: %+v", back.DailySpend[0])
+	}
+	if back.DailySpend[1].Category != "auto" || back.DailySpend[1].SpendCents != 50 {
+		t.Fatalf("unexpected second entry: %+v", back.DailySpend[1])
+	}
+	if len(back.Categories) != 2 || back.Categories[0] != "grok-4" || back.Categories[1] != "auto" {
+		t.Fatalf("unexpected categories: %v", back.Categories)
+	}
+	if back.EffectiveLimitCents == nil || *back.EffectiveLimitCents != 1500 {
+		t.Fatalf("EffectiveLimitCents = %v, want 1500", back.EffectiveLimitCents)
+	}
+	if len(back.DayTotals) != 2 {
+		t.Fatalf("day_totals = %d entries, want 2", len(back.DayTotals))
+	}
+	if back.DayTotals[0].Day != usageDailyDay1Ms || back.DayTotals[0].SpendCents != 1284 || back.DayTotals[0].TotalTokens != 5400 {
+		t.Fatalf("unexpected day-1 total: %+v", back.DayTotals[0])
+	}
+	if back.DayTotals[1].Day != usageDailyDay2Ms || back.DayTotals[1].SpendCents != 100 || back.DayTotals[1].TotalTokens != 200 {
+		t.Fatalf("unexpected day-2 total: %+v", back.DayTotals[1])
+	}
+}
+
+func TestCLIUsageDailyFlags(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		gotBody, err = io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		_, _ = w.Write(buildUsageDailyFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+	opts.Now = func() time.Time { return time.UnixMilli(usageDailyNowMs) }
+
+	if code := Run(context.Background(), []string{
+		"usage", "daily",
+		"--from", "2026-11-05T05:53:20Z",
+		"--to", "2026-12-05T05:53:20Z",
+		"--group-by", "usage-type",
+		"--spend-type", "included",
+		"--team-id", "7",
+		"--user-id", "9",
+	}, opts); code != 0 {
+		t.Fatalf("usage daily flags exited %d: %s", code, errBuf.String())
+	}
+	var want []byte
+	want = wire.AppendOptionalInt64Field(want, 1, 7) // team_id
+	want = wire.AppendOptionalInt64Field(want, 2, 9) // user_id
+	want = wire.AppendOptionalInt64Field(want, 3, usageEventsFromMs)
+	want = wire.AppendOptionalInt64Field(want, 4, usageEventsToMs)
+	want = wire.AppendOptionalInt64Field(want, 5, 2) // group_by = USAGE_TYPE
+	want = wire.AppendOptionalInt64Field(want, 6, 2) // spend_type = INCLUDED
+	if string(gotBody) != string(want) {
+		t.Fatalf("request body = %x, want %x", gotBody, want)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "daily", "--group-by", "model", "--spend-type", "on-demand"}, opts); code != 0 {
+		t.Fatalf("usage daily model/on-demand exited %d: %s", code, errBuf.String())
+	}
+	want = wire.AppendOptionalInt64Field(nil, 3, usageDailyNowMs-30*24*60*60*1000)
+	want = wire.AppendOptionalInt64Field(want, 4, usageDailyNowMs)
+	want = wire.AppendOptionalInt64Field(want, 5, 1) // group_by = MODEL
+	want = wire.AppendOptionalInt64Field(want, 6, 1) // spend_type = ON_DEMAND
+	if string(gotBody) != string(want) {
+		t.Fatalf("model/on-demand request body = %x, want %x", gotBody, want)
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	if code := Run(context.Background(), []string{"usage", "daily", "--spend-type", "all"}, opts); code != 0 {
+		t.Fatalf("usage daily --spend-type all exited %d: %s", code, errBuf.String())
+	}
+	want = wire.AppendOptionalInt64Field(nil, 3, usageDailyNowMs-30*24*60*60*1000)
+	want = wire.AppendOptionalInt64Field(want, 4, usageDailyNowMs)
+	want = wire.AppendOptionalInt64Field(want, 6, 3) // spend_type = ALL
+	if string(gotBody) != string(want) {
+		t.Fatalf("--spend-type all request body = %x, want %x", gotBody, want)
+	}
+}
+
+func TestCLIUsageDailyDefaultWindow(t *testing.T) {
+	var gotBody []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var err error
+		gotBody, err = io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request body: %v", err)
+		}
+		_, _ = w.Write(buildUsageDailyFixture())
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+	opts.Now = func() time.Time { return time.UnixMilli(usageDailyNowMs) }
+
+	if code := Run(context.Background(), []string{"usage", "daily"}, opts); code != 0 {
+		t.Fatalf("usage daily exited %d: %s", code, errBuf.String())
+	}
+	want := wire.AppendOptionalInt64Field(nil, 3, usageDailyNowMs-30*24*60*60*1000)
+	want = wire.AppendOptionalInt64Field(want, 4, usageDailyNowMs)
+	if string(gotBody) != string(want) {
+		t.Fatalf("request body = %x, want %x", gotBody, want)
+	}
+}
+
+func TestCLIUsageDailyInvalidFlags(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatalf("unexpected RPC call: %s", r.URL.Path)
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	code := Run(context.Background(), []string{"usage", "daily", "--group-by", "bogus"}, opts)
+	if code != 2 {
+		t.Fatalf("usage daily with invalid --group-by exited %d, want 2", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout for invalid --group-by, got %q", out.String())
+	}
+	if !strings.Contains(errBuf.String(), "error: invalid --group-by") {
+		t.Fatalf("stderr missing invalid --group-by message: %q", errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), []string{"usage", "daily", "--spend-type", "bogus"}, opts)
+	if code != 2 {
+		t.Fatalf("usage daily with invalid --spend-type exited %d, want 2", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout for invalid --spend-type, got %q", out.String())
+	}
+	if !strings.Contains(errBuf.String(), "error: invalid --spend-type") {
+		t.Fatalf("stderr missing invalid --spend-type message: %q", errBuf.String())
+	}
+
+	out.Reset()
+	errBuf.Reset()
+	code = Run(context.Background(), []string{"usage", "daily", "--from", "not-a-date"}, opts)
+	if code != 2 {
+		t.Fatalf("usage daily with invalid --from exited %d, want 2", code)
+	}
+	if !strings.Contains(errBuf.String(), "error: invalid --from") {
+		t.Fatalf("stderr missing invalid --from message: %q", errBuf.String())
+	}
+}
+
+func TestCLIUsageDailyRPCError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"code":"internal","message":"boom"}`))
+	}))
+	defer srv.Close()
+
+	var out, errBuf bytes.Buffer
+	opts := newUsageTestOptions(t, srv, &out, &errBuf)
+
+	code := Run(context.Background(), []string{"usage", "daily"}, opts)
+	if code != 1 {
+		t.Fatalf("usage daily on RPC error exited %d, want 1", code)
+	}
+	if out.Len() != 0 {
+		t.Fatalf("expected no stdout on RPC error, got %q", out.String())
+	}
+	errStr := errBuf.String()
+	if !strings.HasPrefix(errStr, "error: ") {
+		t.Fatalf("stderr should start with \"error: \": %q", errStr)
+	}
+	if !strings.Contains(errStr, "aiserver.v1.DashboardService/GetDailySpendByCategory") {
+		t.Fatalf("stderr missing RPC name: %q", errStr)
+	}
+}
