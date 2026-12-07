@@ -29,6 +29,7 @@ const (
 	KStruct
 	KMapStringString
 	KMapStringMessage
+	KMapStringInt64
 )
 
 // Schema is a table describing the fields of a proto message.
@@ -103,6 +104,16 @@ func (s *Schema) decodeField(out map[string]any, fd *FieldSpec, f Field) error {
 			return err
 		}
 		val, err := fd.Msg.Decode(raw)
+		if err != nil {
+			return err
+		}
+		ensureMap(out, fd.Name)[key] = val
+		return nil
+	case KMapStringInt64:
+		if f.WireType != TypeBytes {
+			return nil
+		}
+		key, val, err := decodeMapEntryInt64(f.Bytes)
 		if err != nil {
 			return err
 		}
@@ -355,6 +366,25 @@ func decodeMapEntryString(data []byte) (string, string, error) {
 	return key, val, err
 }
 
+func decodeMapEntryInt64(data []byte) (string, int64, error) {
+	var key string
+	var val int64
+	err := Decode(data, func(f Field) error {
+		switch f.Num {
+		case 1:
+			if f.WireType == TypeBytes {
+				key = string(f.Bytes)
+			}
+		case 2:
+			if f.WireType == TypeVarint {
+				val = int64(f.Varint)
+			}
+		}
+		return nil
+	})
+	return key, val, err
+}
+
 func decodeMapEntryRaw(data []byte) (string, []byte, error) {
 	var key string
 	var raw []byte
@@ -490,6 +520,13 @@ func (s *Schema) Encode(values map[string]any) ([]byte, error) {
 			}
 			var err error
 			out, err = encodeMapStringMessage(out, fd.Num, fd.Msg, v)
+			if err != nil {
+				return nil, fmt.Errorf("field %q: %w", fd.Name, err)
+			}
+			continue
+		case KMapStringInt64:
+			var err error
+			out, err = encodeMapStringInt64(out, fd.Num, v)
 			if err != nil {
 				return nil, fmt.Errorf("field %q: %w", fd.Name, err)
 			}
@@ -728,6 +765,29 @@ func encodeMapStringString(dst []byte, num uint32, v any) ([]byte, error) {
 		var entry []byte
 		entry = AppendOptionalStringField(entry, 1, k)
 		entry = AppendOptionalStringField(entry, 2, m[k])
+		dst = AppendOptionalBytesField(dst, num, entry)
+	}
+	return dst, nil
+}
+
+func encodeMapStringInt64(dst []byte, num uint32, v any) ([]byte, error) {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("want map[string]any, got %T", v)
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		val, err := schemaInt64(m[k])
+		if err != nil {
+			return nil, fmt.Errorf("key %q: %w", k, err)
+		}
+		var entry []byte
+		entry = AppendOptionalStringField(entry, 1, k)
+		entry = AppendOptionalInt64Field(entry, 2, val)
 		dst = AppendOptionalBytesField(dst, num, entry)
 	}
 	return dst, nil
