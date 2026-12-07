@@ -1,14 +1,14 @@
 # Bridge parity report
 
-This report is generated from the RPC lists in `spec/proto/aiserver/v1/GrokBotService.proto` and `spec/proto/aiserver/v1/DashboardService.proto`. Run `python3 tools/parity_report.py` from the repository root to regenerate it, or `python3 tools/parity_report.py --check` to verify that the checked-in copy is current. An RPC is marked implemented when its name appears as a quoted Go string literal in a non-test `.go` file under the corresponding `internal/grokbot` or `internal/dashboard` package.
+This report is generated from the RPC lists in `spec/proto/aiserver/v1/GrokBotService.proto` and `spec/proto/aiserver/v1/DashboardService.proto`. Run `python3 tools/parity_report.py` from the repository root to regenerate it, or `python3 tools/parity_report.py --check` to verify that the checked-in copy is current. An RPC is marked implemented when its name appears as a quoted Go string literal in a non-test `.go` file under the corresponding `internal/grokbot` or `internal/dashboard` package; `wire.Schema` `Name:` message-name literals are ignored.
 
 ## Summary
 
-| Service | Implemented | Excluded: approval-resolution | Excluded: host-internal | Excluded: team-admin | Excluded: admin | Excluded total | Deferred | Total |
-|---|---|---|---|---|---|---|---|---|
-| GrokBotService | 95 | 7 | 26 | 10 | 17 | 60 | 22 | 177 |
-| DashboardService | 16 | 0 | 0 | 0 | 0 | 0 | 29 | 45 |
-| **Overall** | 111 | 7 | 26 | 10 | 17 | 60 | 51 | 222 |
+| Service | Implemented | Excluded: approval-resolution | Excluded: host-internal | Excluded: team-admin | Excluded: admin | Excluded total | Deferred: owner decision | Deferred: other | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| GrokBotService | 100 | 7 | 26 | 10 | 17 | 60 | 16 | 1 | 177 |
+| DashboardService | 41 | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 45 |
+| **Overall** | 141 | 7 | 26 | 10 | 17 | 60 | 20 | 1 | 222 |
 
 ## Excluded RPCs
 
@@ -92,19 +92,46 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 - AdminDeleteGrokBotAgent
 - AdminRetryGrokBotSlackAppRemoval
 
+## Deferred RPCs
+
+### deferred: owner decision
+
+Owner decision (Wave 4): stays deferred; do not build without a new decision.
+
+- CompleteSandBoxStoreMultipartWrites
+- AbortSandBoxStoreMultipartWrites
+- WatchSandBoxMigration
+- GetSandBoxUpgradeSchedule
+- ScheduleSandBoxUpgrade
+- CancelSandBoxUpgrade
+- RescheduleSandBoxUpgrade
+- ListSandSetupManifests
+- ListTeamSandSetupManifests
+- MintSandVoiceCallSecret
+- SetGrokBotAgentClientState
+- EnsureGrokBotBoxHarnessMigrationPass
+- UpdateGrokBotAgentMarketplace
+- GetGrokBotAgentPluginFile
+- WatchGrokBotUserComputerRequests
+- EndGrokBotBoxHandoff
+- CancelSandTrial
+- ClientAction
+- RegisterSandMachine
+- UpdateSandMachineLocalToolPermission
+
 ## GrokBotService
 
 | # | RPC | Request -> Response | Status | Category/Reason or Go files |
 |---|---|---|---|---|
 | 1 | EnsureSandBox | EnsureSandBoxRequest -> EnsureSandBoxResponse | implemented | internal/grokbot/client.go |
-| 2 | EnsureSandBoxWindow | EnsureSandBoxWindowRequest -> EnsureSandBoxResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 2 | EnsureSandBoxWindow | EnsureSandBoxWindowRequest -> EnsureSandBoxResponse | deferred: other | Not in any wave brief (not listed in the Wave 4 owner decision); no code written; needs an owner decision. |
 | 3 | RecreateSandBox | RecreateSandBoxRequest -> RecreateSandBoxResponse | implemented | internal/grokbot/w3_sandbox.go |
 | 4 | ForceRecreateSandBox | ForceRecreateSandBoxRequest -> RecreateSandBoxResponse | implemented | internal/grokbot/w3_sandbox.go |
 | 5 | AdminRecreateSandBox | AdminRecreateSandBoxRequest -> RecreateSandBoxResponse | excluded | **admin** - Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin operations) that needs admin/host identity; there is no user-callable equivalent in the proto. Whether the server would accept a user token was NOT verified (no live backend calls were made); no UI was built speculatively. |
 | 6 | AdminForceRecreateSandBox | AdminForceRecreateSandBoxRequest -> RecreateSandBoxResponse | excluded | **admin** - Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin operations) that needs admin/host identity; there is no user-callable equivalent in the proto. Whether the server would accept a user token was NOT verified (no live backend calls were made); no UI was built speculatively. |
 | 7 | PresignSandBoxStoreWrites | PresignSandBoxStoreWritesRequest -> PresignSandBoxStoreWritesResponse | implemented | internal/grokbot/v5.go |
-| 8 | CompleteSandBoxStoreMultipartWrites | CompleteSandBoxStoreMultipartWritesRequest -> CompleteSandBoxStoreMultipartWritesResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 9 | AbortSandBoxStoreMultipartWrites | AbortSandBoxStoreMultipartWritesRequest -> AbortSandBoxStoreMultipartWritesResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 8 | CompleteSandBoxStoreMultipartWrites | CompleteSandBoxStoreMultipartWritesRequest -> CompleteSandBoxStoreMultipartWritesResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 9 | AbortSandBoxStoreMultipartWrites | AbortSandBoxStoreMultipartWritesRequest -> AbortSandBoxStoreMultipartWritesResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 10 | PresignSandBoxStoreReads | PresignSandBoxStoreReadsRequest -> PresignSandBoxStoreReadsResponse | implemented | internal/grokbot/client.go, internal/grokbot/w2_store.go |
 | 11 | StatSandBoxStoreObject | StatSandBoxStoreObjectRequest -> StatSandBoxStoreObjectResponse | implemented | internal/grokbot/w2_store.go |
 | 12 | ListSandBoxStoreObjects | ListSandBoxStoreObjectsRequest -> ListSandBoxStoreObjectsResponse | implemented | internal/grokbot/v5.go |
@@ -117,17 +144,17 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 | 19 | AdminHibernateSandBox | AdminHibernateSandBoxRequest -> AdminHibernateSandBoxResponse | excluded | **admin** - Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin operations) that needs admin/host identity; there is no user-callable equivalent in the proto. Whether the server would accept a user token was NOT verified (no live backend calls were made); no UI was built speculatively. |
 | 20 | AdminListSandAgents | AdminListSandAgentsRequest -> AdminListSandAgentsResponse | excluded | **admin** - Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin operations) that needs admin/host identity; there is no user-callable equivalent in the proto. Whether the server would accept a user token was NOT verified (no live backend calls were made); no UI was built speculatively. |
 | 21 | AdminGetSandAgentTranscriptPage | AdminGetSandAgentTranscriptPageRequest -> AdminGetSandAgentTranscriptPageResponse | excluded | **admin** - Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin operations) that needs admin/host identity; there is no user-callable equivalent in the proto. Whether the server would accept a user token was NOT verified (no live backend calls were made); no UI was built speculatively. |
-| 22 | WatchSandBoxMigration | WatchSandBoxMigrationRequest -> stream SandBoxMigrationEvent | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 22 | WatchSandBoxMigration | WatchSandBoxMigrationRequest -> stream SandBoxMigrationEvent | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 23 | AdminWatchSandBoxMigration | AdminWatchSandBoxMigrationRequest -> stream SandBoxMigrationEvent | excluded | **admin** - Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin operations) that needs admin/host identity; there is no user-callable equivalent in the proto. Whether the server would accept a user token was NOT verified (no live backend calls were made); no UI was built speculatively. |
 | 24 | GetSandBoxRunState | GetSandBoxRunStateRequest -> GetSandBoxRunStateResponse | implemented | internal/grokbot/client.go |
-| 25 | GetSandBoxUpgradeSchedule | GetSandBoxUpgradeScheduleRequest -> GetSandBoxUpgradeScheduleResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 26 | ScheduleSandBoxUpgrade | ScheduleSandBoxUpgradeRequest -> ScheduleSandBoxUpgradeResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 27 | CancelSandBoxUpgrade | CancelSandBoxUpgradeRequest -> CancelSandBoxUpgradeResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 28 | RescheduleSandBoxUpgrade | RescheduleSandBoxUpgradeRequest -> RescheduleSandBoxUpgradeResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 29 | ListSandBoxes | ListSandBoxesRequest -> ListSandBoxesResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 25 | GetSandBoxUpgradeSchedule | GetSandBoxUpgradeScheduleRequest -> GetSandBoxUpgradeScheduleResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 26 | ScheduleSandBoxUpgrade | ScheduleSandBoxUpgradeRequest -> ScheduleSandBoxUpgradeResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 27 | CancelSandBoxUpgrade | CancelSandBoxUpgradeRequest -> CancelSandBoxUpgradeResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 28 | RescheduleSandBoxUpgrade | RescheduleSandBoxUpgradeRequest -> RescheduleSandBoxUpgradeResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 29 | ListSandBoxes | ListSandBoxesRequest -> ListSandBoxesResponse | implemented | internal/grokbot/w4_agent_message.go |
 | 30 | NotifySandAgentTurnFinished | NotifySandAgentTurnFinishedRequest -> NotifySandAgentTurnFinishedResponse | excluded | **host-internal** - Host/internal plumbing, not a user-facing operation (sandbox host reporting/status, turn-finished notification, harness migration internals, marketplace internal admin methods). |
-| 31 | ListSandSetupManifests | ListSandSetupManifestsRequest -> ListSandSetupManifestsResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 32 | ListTeamSandSetupManifests | ListTeamSandSetupManifestsRequest -> ListTeamSandSetupManifestsResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 31 | ListSandSetupManifests | ListSandSetupManifestsRequest -> ListSandSetupManifestsResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 32 | ListTeamSandSetupManifests | ListTeamSandSetupManifestsRequest -> ListTeamSandSetupManifestsResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 33 | SaveTeamSandSetupManifest | SaveTeamSandSetupManifestRequest -> SaveTeamSandSetupManifestResponse | excluded | **team-admin** - Requires team-admin host identity (bulk team sandbox operations and other team admin operations). |
 | 34 | DeleteTeamSandSetupManifest | DeleteTeamSandSetupManifestRequest -> DeleteTeamSandSetupManifestResponse | excluded | **team-admin** - Requires team-admin host identity (bulk team sandbox operations and other team admin operations). |
 | 35 | ListTeamMemberSandBoxes | ListTeamMemberSandBoxesRequest -> ListTeamMemberSandBoxesResponse | excluded | **team-admin** - Requires team-admin host identity (bulk team sandbox operations and other team admin operations). |
@@ -136,7 +163,7 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 | 38 | GetTeamMemberSandBoxMigrationStatus | GetTeamMemberSandBoxMigrationStatusRequest -> GetTeamMemberSandBoxMigrationStatusResponse | excluded | **team-admin** - Requires team-admin host identity (bulk team sandbox operations and other team admin operations). |
 | 39 | StartBulkTeamMemberSandBoxOperation | StartBulkTeamMemberSandBoxOperationRequest -> StartBulkTeamMemberSandBoxOperationResponse | excluded | **team-admin** - Requires team-admin host identity (bulk team sandbox operations and other team admin operations). |
 | 40 | GetBulkTeamMemberSandBoxOperationStatus | GetBulkTeamMemberSandBoxOperationStatusRequest -> GetBulkTeamMemberSandBoxOperationStatusResponse | excluded | **team-admin** - Requires team-admin host identity (bulk team sandbox operations and other team admin operations). |
-| 41 | MintSandVoiceCallSecret | MintSandVoiceCallSecretRequest -> MintSandVoiceCallSecretResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 41 | MintSandVoiceCallSecret | MintSandVoiceCallSecretRequest -> MintSandVoiceCallSecretResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 42 | BeginOnePasswordConnection | BeginOnePasswordConnectionRequest -> BeginOnePasswordConnectionResponse | implemented | internal/grokbot/w3_onepassword.go |
 | 43 | CompleteOnePasswordConnection | CompleteOnePasswordConnectionRequest -> OnePasswordState | implemented | internal/grokbot/w3_onepassword.go |
 | 44 | GetOnePasswordState | GetOnePasswordStateRequest -> OnePasswordState | implemented | internal/grokbot/w3_onepassword.go |
@@ -148,7 +175,7 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 | 50 | CommitGrokBotTranscriptEntries | CommitGrokBotTranscriptEntriesRequest -> CommitGrokBotTranscriptEntriesResponse | implemented | internal/grokbot/w2_transcript.go |
 | 51 | ListGrokBotTranscriptEntries | ListGrokBotTranscriptEntriesRequest -> ListGrokBotTranscriptEntriesResponse | implemented | internal/grokbot/client.go |
 | 52 | WatchGrokBotTranscripts | WatchGrokBotTranscriptsRequest -> stream GrokBotTranscriptWatchFrame | implemented | internal/grokbot/v4.go |
-| 53 | SetGrokBotAgentClientState | SetGrokBotAgentClientStateRequest -> SetGrokBotAgentClientStateResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 53 | SetGrokBotAgentClientState | SetGrokBotAgentClientStateRequest -> SetGrokBotAgentClientStateResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 54 | ListGrokBotAgentSessions | ListGrokBotAgentSessionsRequest -> ListGrokBotAgentSessionsResponse | implemented | internal/grokbot/client.go |
 | 55 | ReadGrokBotAgentAttachmentChunk | ReadGrokBotAgentAttachmentChunkRequest -> ReadGrokBotAgentAttachmentChunkResponse | implemented | internal/grokbot/w2_attachment.go |
 | 56 | UploadGrokBotAgentAttachmentChunk | UploadGrokBotAgentAttachmentChunkRequest -> UploadGrokBotAgentAttachmentChunkResponse | implemented | internal/grokbot/w2_attachment.go |
@@ -168,7 +195,7 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 | 70 | CreateGrokBotTemporalAgent | CreateGrokBotAgentRequest -> CreateGrokBotAgentResponse | implemented | internal/grokbot/agent_create.go |
 | 71 | ListGrokBotAgents | ListGrokBotAgentsRequest -> ListGrokBotAgentsResponse | implemented | internal/grokbot/client.go |
 | 72 | GetGrokBotRuntimeCapabilities | GetGrokBotRuntimeCapabilitiesRequest -> GetGrokBotRuntimeCapabilitiesResponse | implemented | internal/grokbot/v5.go |
-| 73 | EnsureGrokBotBoxHarnessMigrationPass | EnsureGrokBotBoxHarnessMigrationPassRequest -> EnsureGrokBotBoxHarnessMigrationPassResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 73 | EnsureGrokBotBoxHarnessMigrationPass | EnsureGrokBotBoxHarnessMigrationPassRequest -> EnsureGrokBotBoxHarnessMigrationPassResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 74 | SetGrokBotAgentVisibility | SetGrokBotAgentVisibilityRequest -> SetGrokBotAgentVisibilityResponse | implemented | internal/grokbot/w3_settings.go |
 | 75 | UpdateGrokBotAgent | UpdateGrokBotAgentRequest -> UpdateGrokBotAgentResponse | implemented | internal/grokbot/agent_manage.go |
 | 76 | DeleteGrokBotAgent | DeleteGrokBotAgentRequest -> DeleteGrokBotAgentResponse | implemented | internal/grokbot/agent_manage.go |
@@ -178,11 +205,11 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 | 80 | GetGrokBotAgentPlugins | GetGrokBotAgentPluginsRequest -> GetGrokBotAgentPluginsResponse | implemented | internal/grokbot/v5.go |
 | 81 | SetGrokBotAgentPlugins | SetGrokBotAgentPluginsRequest -> SetGrokBotAgentPluginsResponse | implemented | internal/grokbot/w3_settings.go |
 | 82 | SetGrokBotAgentPluginVariables | SetGrokBotAgentPluginVariablesRequest -> SetGrokBotAgentPluginVariablesResponse | implemented | internal/grokbot/w3_settings.go |
-| 83 | UpdateGrokBotAgentMarketplace | UpdateGrokBotAgentMarketplaceRequest -> UpdateGrokBotAgentMarketplaceResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 83 | UpdateGrokBotAgentMarketplace | UpdateGrokBotAgentMarketplaceRequest -> UpdateGrokBotAgentMarketplaceResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 84 | AddGrokBotAgentSkill | AddGrokBotAgentSkillRequest -> AddGrokBotAgentSkillResponse | implemented | internal/grokbot/v5.go |
 | 85 | UpdateGrokBotAgentSkill | UpdateGrokBotAgentSkillRequest -> UpdateGrokBotAgentSkillResponse | implemented | internal/grokbot/w2_skills.go |
 | 86 | RemoveGrokBotAgentSkill | RemoveGrokBotAgentSkillRequest -> RemoveGrokBotAgentSkillResponse | implemented | internal/grokbot/v5.go |
-| 87 | GetGrokBotAgentPluginFile | GetGrokBotAgentPluginFileRequest -> GetGrokBotAgentPluginFileResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 87 | GetGrokBotAgentPluginFile | GetGrokBotAgentPluginFileRequest -> GetGrokBotAgentPluginFileResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 88 | CreateGrokBotTemplate | CreateGrokBotTemplateRequest -> CreateGrokBotTemplateResponse | implemented | internal/grokbot/w3_templates.go |
 | 89 | ListGrokBotTemplates | ListGrokBotTemplatesRequest -> ListGrokBotTemplatesResponse | implemented | internal/grokbot/v5.go |
 | 90 | DeleteGrokBotTemplate | DeleteGrokBotTemplateRequest -> DeleteGrokBotTemplateResponse | implemented | internal/grokbot/w3_templates.go |
@@ -209,23 +236,23 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 | 111 | DiscardGrokBotDraft | DiscardGrokBotDraftRequest -> DiscardGrokBotDraftResponse | implemented | internal/grokbot/w2_chat.go |
 | 112 | ReactToGrokBotMessage | ReactToGrokBotMessageRequest -> ReactToGrokBotMessageResponse | implemented | internal/grokbot/w2_chat.go |
 | 113 | VoteGrokBotFeedback | VoteGrokBotFeedbackRequest -> VoteGrokBotFeedbackResponse | implemented | internal/grokbot/w3_feedback.go |
-| 114 | SendGrokBotAgentMessage | SendGrokBotAgentMessageRequest -> SendGrokBotAgentMessageResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 114 | SendGrokBotAgentMessage | SendGrokBotAgentMessageRequest -> SendGrokBotAgentMessageResponse | implemented | internal/grokbot/w4_agent_message.go |
 | 115 | ResolveGrokBotAutoReviewApproval | ResolveGrokBotAutoReviewApprovalRequest -> ResolveGrokBotAutoReviewApprovalResponse | excluded | **approval-resolution** - Human approval control: stays in the app. A bridge/agent must not be able to resolve its own approvals. |
 | 116 | ResolveGrokBotLocalToolPermission | ResolveGrokBotLocalToolPermissionRequest -> ResolveGrokBotLocalToolPermissionResponse | excluded | **approval-resolution** - Human approval control: stays in the app. A bridge/agent must not be able to resolve its own approvals. |
 | 117 | RaiseGrokBotVirtualCard | RaiseGrokBotVirtualCardRequest -> RaiseGrokBotVirtualCardResponse | implemented | internal/grokbot/w3_card.go |
 | 118 | ResolveGrokBotVirtualCardApproval | ResolveGrokBotVirtualCardApprovalRequest -> ResolveGrokBotVirtualCardApprovalResponse | excluded | **approval-resolution** - Human approval control: stays in the app. A bridge/agent must not be able to resolve its own approvals. |
 | 119 | ListGrokBotStripeLinkPaymentMethods | ListGrokBotStripeLinkPaymentMethodsRequest -> ListGrokBotStripeLinkPaymentMethodsResponse | implemented | internal/grokbot/w3_card.go |
 | 120 | IssueGrokBotUserComputerCredential | IssueGrokBotUserComputerCredentialRequest -> IssueGrokBotUserComputerCredentialResponse | implemented | internal/grokbot/w2_computer.go |
-| 121 | WatchGrokBotUserComputerRequests | WatchGrokBotUserComputerRequestsRequest -> stream WatchGrokBotUserComputerRequestsEvent | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 121 | WatchGrokBotUserComputerRequests | WatchGrokBotUserComputerRequestsRequest -> stream WatchGrokBotUserComputerRequestsEvent | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
 | 122 | PollGrokBotUserComputerRequests | PollGrokBotUserComputerRequestsRequest -> PollGrokBotUserComputerRequestsResponse | implemented | internal/grokbot/w2_computer.go |
 | 123 | SubmitGrokBotUserComputerResponses | SubmitGrokBotUserComputerResponsesRequest -> SubmitGrokBotUserComputerResponsesResponse | implemented | internal/grokbot/w2_computer.go |
 | 124 | ListGrokBotUserComputers | ListGrokBotUserComputersRequest -> ListGrokBotUserComputersResponse | implemented | internal/grokbot/client.go |
 | 125 | OpenGrokBotUserComputerRequest | OpenGrokBotUserComputerRequestRequest -> stream GrokBotUserComputerResponseFrame | implemented | internal/grokbot/w2_computer.go |
 | 126 | CancelGrokBotUserComputerRequest | CancelGrokBotUserComputerRequestRequest -> CancelGrokBotUserComputerRequestResponse | implemented | internal/grokbot/w2_computer.go |
-| 127 | EndGrokBotBoxHandoff | EndGrokBotBoxHandoffRequest -> EndGrokBotBoxHandoffResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 128 | RequestGrokBotRoomMemberTurn | RequestGrokBotRoomMemberTurnRequest -> RequestGrokBotRoomMemberTurnResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 129 | CancelGrokBotRoomMemberTurn | CancelGrokBotRoomMemberTurnRequest -> CancelGrokBotRoomMemberTurnResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 130 | DeliverGrokBotRoomMemberTurnResult | DeliverGrokBotRoomMemberTurnResultRequest -> DeliverGrokBotRoomMemberTurnResultResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 127 | EndGrokBotBoxHandoff | EndGrokBotBoxHandoffRequest -> EndGrokBotBoxHandoffResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 128 | RequestGrokBotRoomMemberTurn | RequestGrokBotRoomMemberTurnRequest -> RequestGrokBotRoomMemberTurnResponse | implemented | internal/grokbot/w4_room_turn.go |
+| 129 | CancelGrokBotRoomMemberTurn | CancelGrokBotRoomMemberTurnRequest -> CancelGrokBotRoomMemberTurnResponse | implemented | internal/grokbot/w4_room_turn.go |
+| 130 | DeliverGrokBotRoomMemberTurnResult | DeliverGrokBotRoomMemberTurnResultRequest -> DeliverGrokBotRoomMemberTurnResultResponse | implemented | internal/grokbot/w4_room_turn.go |
 | 131 | CreateGrokBotRoom | CreateGrokBotRoomRequest -> CreateGrokBotRoomResponse | implemented | internal/grokbot/v4.go |
 | 132 | SetGrokBotRoomMembers | SetGrokBotRoomMembersRequest -> SetGrokBotRoomMembersResponse | implemented | internal/grokbot/v4.go |
 | 133 | GetGrokBotSlackInstallState | GetGrokBotSlackInstallStateRequest -> GetGrokBotSlackInstallStateResponse | implemented | internal/grokbot/w3_slack.go |
@@ -278,54 +305,56 @@ Admin* method (hibernate/restore/recreate/snapshot/session-box/agent-admin opera
 
 | # | RPC | Request -> Response | Status | Category/Reason or Go files |
 |---|---|---|---|---|
-| 1 | CancelSandTrial | CancelSandTrialRequest -> CancelSandTrialResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 2 | CheckHttpMcpStatus | CheckHttpMcpStatusRequest -> CheckHttpMcpStatusResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 3 | ClientAction | ClientActionRequest -> ClientActionResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 4 | CompleteMcpOAuth | CompleteMcpOAuthRequest -> CompleteMcpOAuthResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 5 | DeleteMcpOAuthAccount | DeleteMcpOAuthAccountRequest -> DeleteMcpOAuthAccountResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 6 | DeleteMcpOAuthToken | DeleteMcpOAuthTokenRequest -> DeleteMcpOAuthTokenResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 7 | ExecuteSandMcpTool | ExecuteSandMcpToolRequest -> ExecuteSandMcpToolResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 1 | CancelSandTrial | CancelSandTrialRequest -> CancelSandTrialResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 2 | CheckHttpMcpStatus | CheckHttpMcpStatusRequest -> CheckHttpMcpStatusResponse | implemented | internal/dashboard/w4_mcp.go |
+| 3 | ClientAction | ClientActionRequest -> ClientActionResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 4 | CompleteMcpOAuth | CompleteMcpOAuthRequest -> CompleteMcpOAuthResponse | implemented | internal/dashboard/w4_mcp_oauth.go |
+| 5 | DeleteMcpOAuthAccount | DeleteMcpOAuthAccountRequest -> DeleteMcpOAuthAccountResponse | implemented | internal/dashboard/w4_mcp_oauth.go |
+| 6 | DeleteMcpOAuthToken | DeleteMcpOAuthTokenRequest -> DeleteMcpOAuthTokenResponse | implemented | internal/dashboard/w4_mcp_oauth.go |
+| 7 | ExecuteSandMcpTool | ExecuteSandMcpToolRequest -> ExecuteSandMcpToolResponse | implemented | internal/dashboard/w4_mcp_tools.go |
 | 8 | GetAggregatedUsageEvents | GetAggregatedUsageEventsRequest -> GetAggregatedUsageEventsResponse | implemented | internal/dashboard/events.go |
-| 9 | GetAvailableMcpServers | GetAvailableMcpServersRequest -> GetAvailableMcpServersResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 10 | GetCanvasPayload | GetCanvasPayloadRequest -> GetCanvasPayloadResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 9 | GetAvailableMcpServers | GetAvailableMcpServersRequest -> GetAvailableMcpServersResponse | implemented | internal/dashboard/w4_mcp.go |
+| 10 | GetCanvasPayload | GetCanvasPayloadRequest -> GetCanvasPayloadResponse | implemented | internal/dashboard/w4_canvas.go |
 | 11 | GetCurrentPeriodUsage | GetCurrentPeriodUsageRequest -> GetCurrentPeriodUsageResponse | implemented | internal/dashboard/plan_usage.go |
 | 12 | GetDailySpendByCategory | GetDailySpendByCategoryRequest -> GetDailySpendByCategoryResponse | implemented | internal/dashboard/daily.go |
-| 13 | GetEffectiveUserPlugins | GetEffectiveUserPluginsRequest -> GetEffectiveUserPluginsResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 13 | GetEffectiveUserPlugins | GetEffectiveUserPluginsRequest -> GetEffectiveUserPluginsResponse | implemented | internal/dashboard/w4_plugins.go |
 | 14 | GetHardLimit | GetHardLimitRequest -> GetHardLimitResponse | implemented | internal/dashboard/hardlimit.go |
-| 15 | GetManagedSkills | GetManagedSkillsRequest -> GetManagedSkillsResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 16 | GetMcpConfig | GetMcpConfigRequest -> GetMcpConfigResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 15 | GetManagedSkills | GetManagedSkillsRequest -> GetManagedSkillsResponse | implemented | internal/dashboard/w4_plugin_marketplace.go |
+| 16 | GetMcpConfig | GetMcpConfigRequest -> GetMcpConfigResponse | implemented | internal/dashboard/w4_mcp.go |
 | 17 | GetMe | GetMeRequest -> GetMeResponse | implemented | internal/dashboard/me.go |
 | 18 | GetMonthlyBillingCycle | GetMonthlyBillingCycleRequest -> GetMonthlyBillingCycleResponse | implemented | internal/dashboard/cycle.go |
-| 19 | GetPluginMcpConfig | GetPluginMcpConfigRequest -> GetPluginMcpConfigResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 19 | GetPluginMcpConfig | GetPluginMcpConfigRequest -> GetPluginMcpConfigResponse | implemented | internal/dashboard/w4_mcp.go |
 | 20 | GetSandAccessStatus | GetSandAccessStatusRequest -> GetSandAccessStatusResponse | implemented | internal/dashboard/w3_machines.go |
 | 21 | GetSandMachineMessagesEnabled | GetSandMachineMessagesEnabledRequest -> GetSandMachineMessagesEnabledResponse | implemented | internal/dashboard/w3_machines.go |
 | 22 | GetSandTrialClaimStatus | GetSandTrialClaimStatusRequest -> GetSandTrialClaimStatusResponse | implemented | internal/dashboard/w3_machines.go |
 | 23 | GetSandUsageStatus | GetSandUsageStatusRequest -> GetSandUsageStatusResponse | implemented | internal/dashboard/usage.go |
 | 24 | GetTeamAdminSettingsOrEmptyIfNotInTeam | GetTeamAdminSettingsRequest -> GetTeamAdminSettingsResponse | implemented | internal/dashboard/w3_team_admin.go |
 | 25 | GetTeamMembers | GetTeamMembersRequest -> GetTeamMembersResponse | implemented | internal/dashboard/w3_teams.go |
-| 26 | GetTeamPluginPopularity | GetTeamPluginPopularityRequest -> GetTeamPluginPopularityResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 26 | GetTeamPluginPopularity | GetTeamPluginPopularityRequest -> GetTeamPluginPopularityResponse | implemented | internal/dashboard/w4_plugin_marketplace.go |
 | 27 | GetTeams | GetTeamsRequest -> GetTeamsResponse | implemented | internal/dashboard/w3_teams.go |
-| 28 | GetUserPrivacyMode | GetUserPrivacyModeRequest -> GetUserPrivacyModeResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 29 | InstallUserPlugin | InstallUserPluginRequest -> InstallUserPluginResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 30 | ListMarketplacePlugins | ListMarketplacePluginsRequest -> ListMarketplacePluginsResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 31 | ListMarketplaces | ListMarketplacesRequest -> ListMarketplacesResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 28 | GetUserPrivacyMode | GetUserPrivacyModeRequest -> GetUserPrivacyModeResponse | implemented | internal/dashboard/w4_account.go |
+| 29 | InstallUserPlugin | InstallUserPluginRequest -> InstallUserPluginResponse | implemented | internal/dashboard/w4_plugins.go |
+| 30 | ListMarketplacePlugins | ListMarketplacePluginsRequest -> ListMarketplacePluginsResponse | implemented | internal/dashboard/w4_plugin_marketplace.go |
+| 31 | ListMarketplaces | ListMarketplacesRequest -> ListMarketplacesResponse | implemented | internal/dashboard/w4_plugin_marketplace.go |
 | 32 | ListSandMachines | ListSandMachinesRequest -> ListSandMachinesResponse | implemented | internal/dashboard/w3_machines.go |
-| 33 | ListSandMcpTools | ListSandMcpToolsRequest -> ListSandMcpToolsResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 34 | ListUserCanvases | ListUserCanvasesRequest -> ListUserCanvasesResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 35 | RegisterSandMachine | RegisterSandMachineRequest -> RegisterSandMachineResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 36 | RenameMcpOAuthAccount | RenameMcpOAuthAccountRequest -> RenameMcpOAuthAccountResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 37 | SetHardLimit | SetHardLimitRequest -> SetHardLimitResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 38 | SetMcpConfig | SetMcpConfigRequest -> SetMcpConfigResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 39 | UninstallUserPlugin | UninstallUserPluginRequest -> UninstallUserPluginResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 33 | ListSandMcpTools | ListSandMcpToolsRequest -> ListSandMcpToolsResponse | implemented | internal/dashboard/w4_mcp_tools.go |
+| 34 | ListUserCanvases | ListUserCanvasesRequest -> ListUserCanvasesResponse | implemented | internal/dashboard/w4_canvas.go |
+| 35 | RegisterSandMachine | RegisterSandMachineRequest -> RegisterSandMachineResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. |
+| 36 | RenameMcpOAuthAccount | RenameMcpOAuthAccountRequest -> RenameMcpOAuthAccountResponse | implemented | internal/dashboard/w4_mcp_oauth.go |
+| 37 | SetHardLimit | SetHardLimitRequest -> SetHardLimitResponse | implemented | internal/dashboard/w4_account.go |
+| 38 | SetMcpConfig | SetMcpConfigRequest -> SetMcpConfigResponse | implemented | internal/dashboard/w4_mcp.go |
+| 39 | UninstallUserPlugin | UninstallUserPluginRequest -> UninstallUserPluginResponse | implemented | internal/dashboard/w4_plugins.go |
 | 40 | UpdateSandMachineLabel | UpdateSandMachineLabelRequest -> UpdateSandMachineLabelResponse | implemented | internal/dashboard/w3_machines.go |
-| 41 | UpdateSandMachineLocalToolPermission | UpdateSandMachineLocalToolPermissionRequest -> UpdateSandMachineLocalToolPermissionResponse | deferred | Not in the Wave 3 brief; it sets a local-tool permission and is arguably the same class as local-tool-permission resolution, so it needs an explicit decision before being built. |
+| 41 | UpdateSandMachineLocalToolPermission | UpdateSandMachineLocalToolPermissionRequest -> UpdateSandMachineLocalToolPermissionResponse | deferred: owner decision | Owner decision (Wave 4): stays deferred; do not build without a new decision. It sets a local-tool permission and is arguably the same class as local-tool-permission resolution. |
 | 42 | UpdateSandMachineMessagesEnabled | UpdateSandMachineMessagesEnabledRequest -> UpdateSandMachineMessagesEnabledResponse | implemented | internal/dashboard/w3_machines.go |
-| 43 | UpdateUserName | UpdateUserNameRequest -> UpdateUserNameResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 44 | UpdateUserPluginInstall | UpdateUserPluginInstallRequest -> UpdateUserPluginInstallResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
-| 45 | ValidateMcpOAuthTokens | ValidateMcpOAuthTokensRequest -> ValidateMcpOAuthTokensResponse | deferred | Not in the Wave 3 brief scope; no code written. Candidate for a later wave. |
+| 43 | UpdateUserName | UpdateUserNameRequest -> UpdateUserNameResponse | implemented | internal/dashboard/w4_account.go |
+| 44 | UpdateUserPluginInstall | UpdateUserPluginInstallRequest -> UpdateUserPluginInstallResponse | implemented | internal/dashboard/w4_plugins.go |
+| 45 | ValidateMcpOAuthTokens | ValidateMcpOAuthTokensRequest -> ValidateMcpOAuthTokensResponse | implemented | internal/dashboard/w4_mcp_oauth.go |
 
 ## Notes
 
 - EnsureSandBox and PresignSandBoxStoreWrites were implemented before Wave 3.
 - Wave 3 commands reference the README.
 - Hibernate/restore have no user-callable RPC in the proto (only Admin* ones).
+- Wave 4 decoded GetSandUsageStatus fields 9/12/13.
+- Proto gaps carried as raw bytes (agent.v1.McpResult, agent.v1.McpToolDefinition, agent.v1.CustomModeDescriptor — not in spec/proto) and SandBoxDescriptor has only field 2 in spec/proto.

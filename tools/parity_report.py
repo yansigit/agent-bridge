@@ -64,6 +64,36 @@ TEAM_ADMIN = {
 
 LOCAL_TOOL_PERMISSION_EXCEPTION = "UpdateSandMachineLocalToolPermission"
 
+# Wave 4 owner decision (ref t27u): these RPCs stay deferred. They are not
+# excluded (they are still plausible later work), but they must not be built
+# without a new explicit owner decision.
+OWNER_DECISION = {
+    "GrokBotService": {
+        "GetSandBoxUpgradeSchedule",
+        "ScheduleSandBoxUpgrade",
+        "CancelSandBoxUpgrade",
+        "RescheduleSandBoxUpgrade",
+        "WatchSandBoxMigration",
+        "CompleteSandBoxStoreMultipartWrites",
+        "AbortSandBoxStoreMultipartWrites",
+        "ListSandSetupManifests",
+        "ListTeamSandSetupManifests",
+        "MintSandVoiceCallSecret",
+        "EnsureGrokBotBoxHarnessMigrationPass",
+        "EndGrokBotBoxHandoff",
+        "SetGrokBotAgentClientState",
+        "GetGrokBotAgentPluginFile",
+        "UpdateGrokBotAgentMarketplace",
+        "WatchGrokBotUserComputerRequests",
+    },
+    "DashboardService": {
+        "RegisterSandMachine",
+        "CancelSandTrial",
+        "ClientAction",
+        "UpdateSandMachineLocalToolPermission",
+    },
+}
+
 REASONS = {
     "approval-resolution": (
         "Human approval control: stays in the app. A bridge/agent must not be "
@@ -87,17 +117,24 @@ REASONS = {
     ),
 }
 
-DEFERRED_REASON = (
-    "Not in the Wave 3 brief scope; no code written. Candidate for a later wave."
+DEFERRED_OWNER_REASON = (
+    "Owner decision (Wave 4): stays deferred; do not build without a new "
+    "decision."
 )
 
-LOCAL_TOOL_PERMISSION_REASON = (
-    "Not in the Wave 3 brief; it sets a local-tool permission and is arguably "
-    "the same class as local-tool-permission resolution, so it needs an "
-    "explicit decision before being built."
+DEFERRED_OTHER_REASON = (
+    "Not in any wave brief (not listed in the Wave 4 owner decision); no code "
+    "written; needs an owner decision."
+)
+
+LOCAL_TOOL_PERMISSION_EXTRA = (
+    "It sets a local-tool permission and is arguably the same class as "
+    "local-tool-permission resolution."
 )
 
 CATEGORY_ORDER = ["approval-resolution", "host-internal", "team-admin", "admin"]
+
+SCHEMA_NAME_RE = re.compile(r'Name\s*:\s*"[^"]*"')
 
 
 def parse_proto(path):
@@ -128,6 +165,10 @@ def find_implemented_files(rpc_name, sources):
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
+        # A schema table's Name field is a quoted proto message name, not an
+        # RPC string literal. Ignore those so e.g. Name: "ClientAction" does
+        # not mark the DashboardService/ClientAction RPC as implemented.
+        text = SCHEMA_NAME_RE.sub("", text)
         if needle in text:
             files.append(path.relative_to(ROOT).as_posix())
     return sorted(files)
@@ -136,9 +177,9 @@ def find_implemented_files(rpc_name, sources):
 def classify(service, rpc_name, implemented_files):
     """Return (status, category, detail).
 
-    Explicit exclusion lists win over everything. Then the dashboard
-    local-tool-permission exception. Then implementation detection, the generic
-    Admin rule, and finally deferral.
+    Explicit exclusion lists win over everything. Then the Wave 4 owner
+    decision. Then implementation detection, the generic Admin rule, and
+    finally deferral.
     """
     if rpc_name in APPROVAL_RESOLUTION:
         return "excluded", "approval-resolution", REASONS["approval-resolution"]
@@ -146,13 +187,46 @@ def classify(service, rpc_name, implemented_files):
         return "excluded", "host-internal", REASONS["host-internal"]
     if rpc_name in TEAM_ADMIN:
         return "excluded", "team-admin", REASONS["team-admin"]
-    if service == "DashboardService" and rpc_name == LOCAL_TOOL_PERMISSION_EXCEPTION:
-        return "deferred", None, LOCAL_TOOL_PERMISSION_REASON
+    if rpc_name in OWNER_DECISION.get(service, set()):
+        detail = DEFERRED_OWNER_REASON
+        if rpc_name == LOCAL_TOOL_PERMISSION_EXCEPTION:
+            detail = detail + " " + LOCAL_TOOL_PERMISSION_EXTRA
+        return "deferred: owner decision", None, detail
     if implemented_files:
         return "implemented", None, ", ".join(implemented_files)
     if rpc_name.startswith("Admin"):
         return "excluded", "admin", REASONS["admin"]
-    return "deferred", None, DEFERRED_REASON
+    return "deferred: other", None, DEFERRED_OTHER_REASON
+
+
+def validate_owner_decision():
+    """Assert every owner-decision RPC exists in the proto and is unimplemented."""
+    service_info = {
+        service: (proto_name, package_dir)
+        for service, proto_name, package_dir in SERVICES
+    }
+    ok = True
+    for service, names in OWNER_DECISION.items():
+        proto_name, package_dir = service_info[service]
+        proto_names = {
+            name for name, _request, _response, _stream in parse_proto(PROTO_DIR / proto_name)
+        }
+        sources = go_source_files(package_dir)
+        for name in sorted(names):
+            if name not in proto_names:
+                sys.stderr.write(
+                    "error: owner-decision RPC %s not found in %s\n"
+                    % (name, proto_name)
+                )
+                ok = False
+            files = find_implemented_files(name, sources)
+            if files:
+                sys.stderr.write(
+                    "error: owner-decision RPC %s is implemented in %s\n"
+                    % (name, ", ".join(files))
+                )
+                ok = False
+    return ok
 
 
 def build_rows():
@@ -179,7 +253,11 @@ def build_rows():
 
 
 def count_status(rows):
-    counts = {"implemented": 0, "deferred": 0}
+    counts = {
+        "implemented": 0,
+        "deferred: owner decision": 0,
+        "deferred: other": 0,
+    }
     for category in CATEGORY_ORDER:
         counts["excluded:" + category] = 0
     for row in rows:
@@ -188,6 +266,9 @@ def count_status(rows):
         else:
             counts[row["status"]] += 1
     counts["excluded"] = sum(counts["excluded:" + c] for c in CATEGORY_ORDER)
+    counts["deferred"] = (
+        counts["deferred: owner decision"] + counts["deferred: other"]
+    )
     counts["total"] = len(rows)
     return counts
 
@@ -204,12 +285,20 @@ def render(rows):
         "it, or `python3 tools/parity_report.py --check` to verify that the "
         "checked-in copy is current. An RPC is marked implemented when its name "
         "appears as a quoted Go string literal in a non-test `.go` file under the "
-        "corresponding `internal/grokbot` or `internal/dashboard` package."
+        "corresponding `internal/grokbot` or `internal/dashboard` package; "
+        "`wire.Schema` `Name:` message-name literals are ignored."
     )
     lines.append("")
 
     counts_by_service = {service: count_status(rows[service]) for service in rows}
-    overall = {"implemented": 0, "deferred": 0, "excluded": 0, "total": 0}
+    overall = {
+        "implemented": 0,
+        "deferred: owner decision": 0,
+        "deferred: other": 0,
+        "deferred": 0,
+        "excluded": 0,
+        "total": 0,
+    }
     for category in CATEGORY_ORDER:
         overall["excluded:" + category] = 0
     for service in SERVICES:
@@ -222,10 +311,22 @@ def render(rows):
         expected_totals[service] = len(parse_proto(PROTO_DIR / proto_name))
 
     for service, proto_name, _package_dir in SERVICES:
-        if counts_by_service[service]["total"] != expected_totals[service]:
+        c = counts_by_service[service]
+        if c["total"] != expected_totals[service]:
             sys.stderr.write(
                 "error: %s has %d RPC rows but %d rpc lines were parsed\n"
-                % (service, counts_by_service[service]["total"], expected_totals[service])
+                % (service, c["total"], expected_totals[service])
+            )
+            return None
+        if c["implemented"] + c["excluded"] + c["deferred"] != expected_totals[service]:
+            sys.stderr.write(
+                "error: %s implemented + excluded + deferred (%d) does not "
+                "match %d rpc lines\n"
+                % (
+                    service,
+                    c["implemented"] + c["excluded"] + c["deferred"],
+                    expected_totals[service],
+                )
             )
             return None
     if overall["total"] != sum(expected_totals.values()):
@@ -238,9 +339,9 @@ def render(rows):
     header = (
         "| Service | Implemented | Excluded: approval-resolution | "
         "Excluded: host-internal | Excluded: team-admin | Excluded: admin | "
-        "Excluded total | Deferred | Total |"
+        "Excluded total | Deferred: owner decision | Deferred: other | Total |"
     )
-    separator = "|" + "---|" * 9
+    separator = "|" + "---|" * 10
     lines.append("## Summary")
     lines.append("")
     lines.append(header)
@@ -248,7 +349,7 @@ def render(rows):
     for service, _proto_name, _package_dir in SERVICES:
         c = counts_by_service[service]
         lines.append(
-            "| %s | %d | %d | %d | %d | %d | %d | %d | %d |"
+            "| %s | %d | %d | %d | %d | %d | %d | %d | %d | %d |"
             % (
                 service,
                 c["implemented"],
@@ -257,12 +358,13 @@ def render(rows):
                 c["excluded:team-admin"],
                 c["excluded:admin"],
                 c["excluded"],
-                c["deferred"],
+                c["deferred: owner decision"],
+                c["deferred: other"],
                 c["total"],
             )
         )
     lines.append(
-        "| **Overall** | %d | %d | %d | %d | %d | %d | %d | %d |"
+        "| **Overall** | %d | %d | %d | %d | %d | %d | %d | %d | %d |"
         % (
             overall["implemented"],
             overall["excluded:approval-resolution"],
@@ -270,7 +372,8 @@ def render(rows):
             overall["excluded:team-admin"],
             overall["excluded:admin"],
             overall["excluded"],
-            overall["deferred"],
+            overall["deferred: owner decision"],
+            overall["deferred: other"],
             overall["total"],
         )
     )
@@ -293,6 +396,18 @@ def render(rows):
         for name in names:
             lines.append("- %s" % name)
         lines.append("")
+
+    lines.append("## Deferred RPCs")
+    lines.append("")
+    lines.append("### deferred: owner decision")
+    lines.append("")
+    lines.append(DEFERRED_OWNER_REASON)
+    lines.append("")
+    for service, _proto_name, _package_dir in SERVICES:
+        for row in rows[service]:
+            if row["status"] == "deferred: owner decision":
+                lines.append("- %s" % row["name"])
+    lines.append("")
 
     for service, _proto_name, _package_dir in SERVICES:
         lines.append("## %s" % service)
@@ -325,6 +440,12 @@ def render(rows):
         "- Hibernate/restore have no user-callable RPC in the proto (only Admin* "
         "ones)."
     )
+    lines.append("- Wave 4 decoded GetSandUsageStatus fields 9/12/13.")
+    lines.append(
+        "- Proto gaps carried as raw bytes (agent.v1.McpResult, "
+        "agent.v1.McpToolDefinition, agent.v1.CustomModeDescriptor — not in "
+        "spec/proto) and SandBoxDescriptor has only field 2 in spec/proto."
+    )
     lines.append("")
 
     return "\n".join(lines)
@@ -338,6 +459,8 @@ def main(argv):
         return 2
 
     rows = build_rows()
+    if not validate_owner_decision():
+        return 1
     report = render(rows)
     if report is None:
         return 1
