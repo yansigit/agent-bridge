@@ -274,7 +274,7 @@ gbot-go store presign-read work/remote.txt [--show-urls] [--json]
 The `usage` subcommands and `me` call a **second Connect service**, `aiserver.v1.DashboardService`. The Connect client addresses it by service name exactly the way `GrokBotService` is addressed (see `internal/dashboard`), so the same transport, account selection (`--account`), and error handling apply.
 
 - `gbot-go usage sand [--json]`
-  - Calls `GetSandUsageStatus` (empty request) and prints the percent used, period start, next reset time, `grok_plan_label` / `cursor_plan_name`, availability flags, and `available_banked_reset_count`. Nested `SandUpgradeRecommendation` and `SandOnDemandSettings` messages are **not** decoded; repeated upgrade-recommendation entries are counted only (`upgrade_recommendation_count`).
+  - Calls `GetSandUsageStatus` (empty request) and prints the percent used, period start, next reset time, `grok_plan_label` / `cursor_plan_name`, availability flags, and `available_banked_reset_count`. Also decodes `upgrade_recommendation` (field 9), repeated `upgrade_recommendations` (field 12), and `on_demand_settings` (field 13) via the Wave 4 schemas.
 - `gbot-go usage plan [--team-id N] [--include-pooled] [--json]`
   - Calls `GetCurrentPeriodUsage` and prints the billing cycle window, plan usage (total/included/bonus spend, remaining, limit, total/auto/api percent used), and `display_message` when set.
 - `gbot-go usage cycle [--team-id N] [--json]`
@@ -381,6 +381,60 @@ Safety rules implemented by these commands:
 - **`--json` prints the decoded message**: with `--json` the decoded map is written as JSON; without it, a readable summary is printed.
 - **Schema-driven decoding**: Wave 3 messages are decoded by the schema-driven codec in `internal/wire/schema.go` and surfaced as `map[string]any` keyed by proto field names (printed as sorted `key: value` lines, with nested maps/lists flattened as `key.sub` / `key[i]`).
 
+### Wave 4 commands
+
+These commands add account settings (spending limit, display name, privacy), sandbox listing, agent-to-agent messaging, room member turns, MCP server/config/OAuth/tool management, user plugin and marketplace management, and canvases.
+
+```
+gbot-go usage set-limit (--file <json> | --stdin) --yes [--json]
+
+gbot-go user set-name --first <name> --last <name> [--json]
+gbot-go user privacy [--inferred <0..4|name>] [--team-id N] [--json]
+
+gbot-go sandbox list [--json]
+
+gbot-go agent message <from-bot> --to <agent-id> (--text <text> | --stdin) [--message-id <id>] [--json]
+
+gbot-go room turn request (--file <json> | --stdin) [--json]
+gbot-go room turn cancel --nonce <n> --member <agent-id> [--reason <text>] [--json]
+gbot-go room turn deliver (--file <json> | --stdin) [--json]
+
+gbot-go mcp servers [--agent <agent-id>] [--json]
+gbot-go mcp config get [--team-id N] [--show-secrets] [--json]
+gbot-go mcp config set (--file <json> | --stdin) --yes [--team-id N] [--json]
+gbot-go mcp plugin-config <plugin-id> [--show-secrets] [--json]
+gbot-go mcp check (--file <json> | --server-id N...) [--show-url] [--json]
+gbot-go mcp oauth complete (--file <json> | --stdin) [--show-url] [--json]
+gbot-go mcp oauth delete-account --server-id N --account-key <k> --yes [--json]
+gbot-go mcp oauth delete-token (--file <json> | --server-url <url> [--account-key <k>]) --yes [--json]
+gbot-go mcp oauth rename --server-id N --account-key <k> --new-account-key <k> [--json]
+gbot-go mcp oauth validate (--file <json> | --server-url <url>...) [--json]
+gbot-go mcp tools list [--server <identifier>...] [--file <json>] [--json]
+gbot-go mcp tools exec (--file <json> | --stdin) [--json]
+
+gbot-go plugin install (--file <json> | --stdin) [--show-secrets] [--json]
+gbot-go plugin uninstall (--file <json> | --plugin-id N) --yes [--json]
+gbot-go plugin update (--file <json> | --stdin) [--show-secrets] [--json]
+gbot-go plugin effective [--file <json>] [--show-secrets] [--json]
+gbot-go plugin marketplace-plugins [--file <json>] [--search <text>] [--tag <tag>...] [--page-size N] [--page-token T] [--marketplace-id N] [--publisher-id N] [--skip-team-admin-filter] [--exclude-cloud-agent-plugins] [--show-secrets] [--json]
+gbot-go plugin marketplaces [--file <json>] [--json]
+gbot-go plugin managed-skills [--file <json>] [--json]
+gbot-go plugin popularity [--file <json> | --team-id N] [--use-replica] [--json]
+
+gbot-go canvas list [--page-size N] [--page-token T] [--shared-only] [--json]
+gbot-go canvas get <store-id> <canvas-id> [--out <path>] [--data-out <path>] [--force] [--json]
+```
+
+Safety rules implemented by these commands:
+
+- **Secrets only from files/stdin, redacted by default**: OAuth authorization codes/state (`mcp oauth complete`), MCP config JSON with env/headers (`mcp config set`), MCP tool arguments (`mcp tools exec`), and plugin variables (`plugin install` / `plugin update`) are read only from `--file <path.json>` or `--stdin` (JSON objects keyed by proto field name), never inline on argv. MCP config JSON, OAuth post-auth URLs, MCP auth URLs, and plugin/config variables are printed as redacted placeholders unless the command's `--show-*` flag is passed (`--show-secrets`, `--show-url`).
+- **Destructive commands require `--yes`**: `usage set-limit`, `mcp config set`, `mcp oauth delete-account`, `mcp oauth delete-token`, and `plugin uninstall` exit `2` with a usage error unless `--yes` is passed.
+- **`agent message` and `room turn` only send/relay**: `agent message` calls `SendGrokBotAgentMessage`; `room turn request|cancel|deliver` call `RequestGrokBotRoomMemberTurn` / `CancelGrokBotRoomMemberTurn` / `DeliverGrokBotRoomMemberTurnResult`. None of them approve, resolve, or authorize any pending request.
+- **`canvas get` file writing**: `--out` writes the gzipped render bundle and `--data-out` writes the data JSON; files are created mode `0600`, and an existing file is refused (exit `1`) unless `--force` is passed. With `--json`, byte fields that were written to files are replaced by their byte lengths.
+- **`--account` applies as everywhere**: all commands resolve credentials through the same global `--account <name>` selection.
+- **`--json` prints the decoded message**: with `--json` the decoded map is written as JSON; without it, a readable summary is printed.
+- **Schema-driven decoding**: Wave 4 messages use the same schema-driven codec in `internal/wire/schema.go` and are surfaced as `map[string]any` keyed by proto field names.
+
 ## Ported RPCs & Transport
 
 Transport: Connect-RPC over HTTP/POST (`Content-Type: application/proto` for unary, `Content-Type: application/connect+proto` with 5-byte `EncodeFrame`/`FrameDecoder` envelopes for server streaming, `Connect-Protocol-Version: 1`, `User-Agent: connect-es/1.6.1`, `x-cursor-client-type: sand-desktop`, `x-cursor-client-source: sand-desktop`, `x-cursor-client-version: 0.51.0`, `x-ghost-mode: true`, `x-request-id: <uuid>`), with one automatic retry on HTTP `401` / `unauthenticated`.
@@ -478,10 +532,15 @@ Ported RPCs on `aiserver.v1.GrokBotService`:
 - `aiserver.v1.GrokBotService/GetPublicGrokBotMarketplaceListing` — fetches one public marketplace listing by slug for `gbot-go marketplace get`.
 - `aiserver.v1.GrokBotService/VoteGrokBotFeedback` — votes on a bot message and reports refusals for `gbot-go feedback vote`.
 - `aiserver.v1.GrokBotService/ReportGrokBotClientPresence` — reports this CLI as a viewing client for `gbot-go presence report`.
+- `aiserver.v1.GrokBotService/ListSandBoxes` — lists sandboxes (`boxes`, each with `running`) for `gbot-go sandbox list`.
+- `aiserver.v1.GrokBotService/SendGrokBotAgentMessage` — sends an agent-to-agent message (`from_agent_id`, `to_agent_id`, `message_id`, `text`, `sent_at_ms`) and returns delivery status, target id/name and workflow id for `gbot-go agent message`.
+- `aiserver.v1.GrokBotService/RequestGrokBotRoomMemberTurn` — requests a room member turn from a JSON request (room, member, peers, messages, deadline) and returns the dispatch status, member id and workflow id for `gbot-go room turn request`.
+- `aiserver.v1.GrokBotService/CancelGrokBotRoomMemberTurn` — cancels a room member turn by `nonce` and `member_agent_id` with an optional reason and reports whether it was delivered for `gbot-go room turn cancel`.
+- `aiserver.v1.GrokBotService/DeliverGrokBotRoomMemberTurnResult` — delivers a room member turn result (room, nonce, member, outcome, messages, error) and returns the intake status for `gbot-go room turn deliver`.
 
 Ported RPCs on `aiserver.v1.DashboardService`:
 
-- `aiserver.v1.DashboardService/GetSandUsageStatus` — sand usage status (percent used, period/reset timestamps, plan labels, availability) for `gbot-go usage sand`.
+- `aiserver.v1.DashboardService/GetSandUsageStatus` — sand usage status (percent used, period/reset timestamps, plan labels, availability, upgrade recommendations, on-demand settings) for `gbot-go usage sand`.
 - `aiserver.v1.DashboardService/GetCurrentPeriodUsage` — current billing-period usage (spend, limits, percent used) for `gbot-go usage plan`.
 - `aiserver.v1.DashboardService/GetMonthlyBillingCycle` — monthly billing cycle start/end epoch millis for `gbot-go usage cycle`.
 - `aiserver.v1.DashboardService/GetAggregatedUsageEvents` — token/cost totals plus per-model-intent aggregations for `gbot-go usage events`.
@@ -497,6 +556,31 @@ Ported RPCs on `aiserver.v1.DashboardService`:
 - `aiserver.v1.DashboardService/UpdateSandMachineLabel` — updates a machine's label for `gbot-go machine label`.
 - `aiserver.v1.DashboardService/GetSandMachineMessagesEnabled` — reports whether messages are enabled for a machine for `gbot-go machine messages get`.
 - `aiserver.v1.DashboardService/UpdateSandMachineMessagesEnabled` — enables or disables machine messages for `gbot-go machine messages set`.
+- `aiserver.v1.DashboardService/SetHardLimit` — updates team/spending hard-limit settings from a JSON request (requires `--yes`) for `gbot-go usage set-limit`.
+- `aiserver.v1.DashboardService/UpdateUserName` — updates the account first/last name for `gbot-go user set-name`.
+- `aiserver.v1.DashboardService/GetUserPrivacyMode` — returns the privacy mode, grace-period hours, team-enforcement, migration and partner-data-share flags for `gbot-go user privacy`.
+- `aiserver.v1.DashboardService/ListUserCanvases` — lists canvases (`store_id`, `canvas_id`, title, timestamps, visibility) with paging and shared-only filters for `gbot-go canvas list`.
+- `aiserver.v1.DashboardService/GetCanvasPayload` — fetches canvas metadata plus the gzipped render bundle and data JSON bytes for `gbot-go canvas get`.
+- `aiserver.v1.DashboardService/GetAvailableMcpServers` — lists available MCP servers with scope, plugin, team, account and access metadata for `gbot-go mcp servers`.
+- `aiserver.v1.DashboardService/GetMcpConfig` — returns the user/team MCP config JSON (redacted unless `--show-secrets`) and server metadata by name for `gbot-go mcp config get`.
+- `aiserver.v1.DashboardService/SetMcpConfig` — replaces the user/team MCP config from a JSON request (requires `--yes`) for `gbot-go mcp config set`.
+- `aiserver.v1.DashboardService/GetPluginMcpConfig` — returns a plugin's MCP config JSON (redacted unless `--show-secrets`) and commit SHA for `gbot-go mcp plugin-config`.
+- `aiserver.v1.DashboardService/CheckHttpMcpStatus` — checks HTTP MCP server status/auth and returns auth URLs (redacted unless `--show-url`) for `gbot-go mcp check`.
+- `aiserver.v1.DashboardService/CompleteMcpOAuth` — completes an MCP OAuth flow from `state_id`/`authorization_code` (read from file/stdin) and returns the account key and post-auth return URL (redacted unless `--show-url`) for `gbot-go mcp oauth complete`.
+- `aiserver.v1.DashboardService/DeleteMcpOAuthAccount` — deletes an MCP OAuth account by server ID and account key (requires `--yes`) for `gbot-go mcp oauth delete-account`.
+- `aiserver.v1.DashboardService/DeleteMcpOAuthToken` — deletes an MCP OAuth token by server URL/account key or JSON request (requires `--yes`) for `gbot-go mcp oauth delete-token`.
+- `aiserver.v1.DashboardService/RenameMcpOAuthAccount` — renames an MCP OAuth account key for `gbot-go mcp oauth rename`.
+- `aiserver.v1.DashboardService/ValidateMcpOAuthTokens` — validates MCP OAuth tokens for server URLs/targets and returns per-server validity for `gbot-go mcp oauth validate`.
+- `aiserver.v1.DashboardService/ListSandMcpTools` — lists sand MCP servers and tools; tool definitions are carried as raw bytes because `agent.v1.McpToolDefinition` is not in `spec/proto` for `gbot-go mcp tools list`.
+- `aiserver.v1.DashboardService/ExecuteSandMcpTool` — executes a sand MCP tool from a JSON request and returns the raw `agent.v1.McpResult` bytes because the type is not in `spec/proto` for `gbot-go mcp tools exec`.
+- `aiserver.v1.DashboardService/InstallUserPlugin` — installs a user plugin from a JSON request and returns the install plus plugin (variables redacted unless `--show-secrets`) for `gbot-go plugin install`.
+- `aiserver.v1.DashboardService/UninstallUserPlugin` — uninstalls a user plugin by ID or JSON request (requires `--yes`) for `gbot-go plugin uninstall`.
+- `aiserver.v1.DashboardService/UpdateUserPluginInstall` — updates a user plugin install (enable state, pinned ref, variables) and returns the install (variables redacted unless `--show-secrets`) for `gbot-go plugin update`.
+- `aiserver.v1.DashboardService/GetEffectiveUserPlugins` — lists effective user plugins and marketplaces (configured variables redacted unless `--show-secrets`) for `gbot-go plugin effective`.
+- `aiserver.v1.DashboardService/ListMarketplacePlugins` — lists marketplace plugins with search/tag/paging filters (plugin variables redacted unless `--show-secrets`) for `gbot-go plugin marketplace-plugins`.
+- `aiserver.v1.DashboardService/ListMarketplaces` — lists plugin marketplaces for `gbot-go plugin marketplaces`.
+- `aiserver.v1.DashboardService/GetManagedSkills` — lists managed skills (descriptions, environments, resources; `agent.v1.CustomModeDescriptor` carried as raw bytes) for `gbot-go plugin managed-skills`.
+- `aiserver.v1.DashboardService/GetTeamPluginPopularity` — returns per-plugin team member install counts for `gbot-go plugin popularity`.
 
 Auth HTTP endpoints:
 
@@ -518,6 +602,7 @@ Auth HTTP endpoints:
 - **`admin memory` notes (`ListGrokBotMemoryShards`)**: `ListGrokBotMemoryShardsRequest` is empty (account-wide) and no separate read RPC exists in `GrokBotService.proto` (`PutGrokBotMemoryShard` is write-only). `gbot-go admin memory <bot>` filters by `agent_id` and prints metadata only (`profile_bytes`, `log_count`, sorted `log_keys`) without dumping shard contents.
 - **`admin plugins` notes (`GetGrokBotAgentPlugins`)**: Read-only (`SetGrokBotAgentPlugins` / `SetGrokBotAgentPluginVariables` are omitted). Calls with `include_mcp_config=false` and excludes `variables_json` and `mcp_config_json` from the decoded output struct to prevent secret leakage.
 - **`store list` / `store put` schema notes (`ListSandBoxStoreObjects` / `PresignSandBoxStoreWrites`)**: Both requests are account-scoped in schema 0.51.0 (no `agent_id` or `session_id` field, matching `GetSandBoxRunState` / `EnsureSandBox` / `PresignSandBoxStoreReads`). `gbot-go store` resolves `<bot>` and its `MAIN` session (rejecting `temporal` harness bots), and `store put` supports single-PUT presigned URLs only (returning an error if the server responds with a `multipart`-only instruction instead of a PUT `url`, since `CompleteSandBoxStoreMultipartWrites` is not implemented).
+- **Wave 4 proto gaps**: `agent.v1.McpResult`, `agent.v1.McpToolDefinition`, and `agent.v1.CustomModeDescriptor` are not present in `spec/proto`, so those fields are carried as raw bytes (base64-encoded in `--json`); `SandBoxDescriptor` has only field 2 (`running`) in `spec/proto`.
 - **No live network verification**: Commands were verified against local `net/http/httptest` mocks constructed from `proto/aiserver/v1/GrokBotService.proto`, `proto/aiserver/v1/types.proto`, `grokbot/_proto/aiserver/v1/*_pb2.py`, and `tests/fixtures/transcript_sample.json`; no live Cursor credentials were used.
 - **Out of scope**: MCP server mode, `room cancel`, `SetGrokBotAgentPlugins`, multipart store uploads, and interactive VNC/RFB streaming.
 - **Wave 3 intentionally not implemented**: approval-resolution RPCs (e.g. `ResolveGrokBotVirtualCardApproval` and other auto-review/credential-request/local-tool-permission resolution methods), host/internal plumbing (sandbox host reporting, turn-finished notifications, migration internals, marketplace internal admin methods), and `Admin*` team operations are intentionally excluded. See `PARITY-REPORT.md` for the per-RPC status and reasons.
