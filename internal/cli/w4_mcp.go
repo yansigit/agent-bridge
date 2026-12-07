@@ -20,6 +20,7 @@ func printMcpUsage(w io.Writer) {
 	fmt.Fprintln(w, "  plugin-config <plugin-id> [--show-secrets] [--json]   Show a plugin's MCP config")
 	fmt.Fprintln(w, "  check (--file <json> | --server-id N...) [--show-url] [--json]   Check HTTP MCP server status")
 	fmt.Fprintln(w, "  oauth <subcommand>   Complete, delete, rename, or validate MCP OAuth accounts and tokens")
+	fmt.Fprintln(w, "  tools <subcommand>   List and execute sand MCP tools (list, exec)")
 }
 
 func runMcp(ctx context.Context, args []string, opts Options) int {
@@ -41,6 +42,8 @@ func runMcp(ctx context.Context, args []string, opts Options) int {
 		return runMcpCheck(ctx, args[1:], opts)
 	case "oauth":
 		return runMcpOAuth(ctx, args[1:], opts)
+	case "tools":
+		return runMcpTools(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown mcp subcommand %q\n\n", args[0])
 		printMcpUsage(opts.stderr())
