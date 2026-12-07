@@ -16,6 +16,10 @@ func printPluginUsage(w io.Writer) {
 	fmt.Fprintln(w, "  uninstall (--file <json> | --plugin-id N) --yes [--json]   Uninstall a plugin")
 	fmt.Fprintln(w, "  update (--file <json> | --stdin) [--show-secrets] [--json]   Update a plugin install")
 	fmt.Fprintln(w, "  effective [--file <json>] [--show-secrets] [--json]   Show effective user plugins")
+	fmt.Fprintln(w, "  marketplace-plugins [--file <json>] [--show-secrets] [--json]   List marketplace plugins")
+	fmt.Fprintln(w, "  marketplaces [--file <json>] [--json]   List marketplaces")
+	fmt.Fprintln(w, "  managed-skills [--file <json>] [--json]   List managed skills")
+	fmt.Fprintln(w, "  popularity [--file <json> | --team-id N] [--json]   Show team plugin popularity")
 }
 
 func runPlugin(ctx context.Context, args []string, opts Options) int {
@@ -35,6 +39,14 @@ func runPlugin(ctx context.Context, args []string, opts Options) int {
 		return runPluginUpdate(ctx, args[1:], opts)
 	case "effective":
 		return runPluginEffective(ctx, args[1:], opts)
+	case "marketplace-plugins":
+		return runPluginMarketplacePlugins(ctx, args[1:], opts)
+	case "marketplaces":
+		return runPluginMarketplaces(ctx, args[1:], opts)
+	case "managed-skills":
+		return runPluginManagedSkills(ctx, args[1:], opts)
+	case "popularity":
+		return runPluginPopularity(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown plugin subcommand %q\n\n", args[0])
 		printPluginUsage(opts.stderr())
