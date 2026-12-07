@@ -23,6 +23,7 @@ func printUsageUsage(w io.Writer) {
 	fmt.Fprintln(w, "  events  Show aggregated usage events (totals plus per-model cost breakdown)")
 	fmt.Fprintln(w, "  daily   Show daily spend by category (per-day totals plus effective limit)")
 	fmt.Fprintln(w, "  limit   Show hard limit settings (team limit, per-user limit, usage flags)")
+	fmt.Fprintln(w, "  set-limit   Update hard limit settings from a JSON request (requires --yes)")
 }
 
 func runUsage(ctx context.Context, args []string, opts Options) int {
@@ -46,6 +47,8 @@ func runUsage(ctx context.Context, args []string, opts Options) int {
 		return runUsageDaily(ctx, args[1:], opts)
 	case "limit":
 		return runUsageLimit(ctx, args[1:], opts)
+	case "set-limit":
+		return runUsageSetLimit(ctx, args[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown usage subcommand %q\n\n", args[0])
 		printUsageUsage(opts.stderr())
