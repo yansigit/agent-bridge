@@ -262,6 +262,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		return runUser(ctx, rest[1:], opts)
 	case "mcp":
 		return runMcp(ctx, rest[1:], opts)
+	case "plugin":
+		return runPlugin(ctx, rest[1:], opts)
 	default:
 		fmt.Fprintf(opts.stderr(), "unknown command %q\n\n", rest[0])
 		printUsage(opts.stderr())
@@ -271,7 +273,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 
 func isKnownCommand(cmd string) bool {
 	switch cmd {
-	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword", "vault", "card", "marketplace", "feedback", "presence", "user", "mcp":
+	case "accounts", "bots", "send", "post", "inbox", "thread", "watch", "room", "status", "computers", "sandbox", "admin", "store", "agent", "usage", "team", "machine", "me", "widget", "chat", "template", "settings", "slack", "onepassword", "vault", "card", "marketplace", "feedback", "presence", "user", "mcp", "plugin":
 		return true
 	default:
 		return false
@@ -317,6 +319,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  presence <subcommand>         Report this CLI as a viewing client (report; not automatic)")
 	fmt.Fprintln(w, "  user <subcommand>             Update account name and inspect the privacy mode (set-name, privacy)")
 	fmt.Fprintln(w, "  mcp <subcommand>              List, read, and write MCP config, check HTTP MCP status, manage MCP OAuth, and use sand MCP tools (servers, config, plugin-config, check, oauth, tools)")
+	fmt.Fprintln(w, "  plugin <subcommand>           Install, uninstall, update, and inspect user plugins (install, uninstall, update, effective)")
 }
 
 func runAccounts(args []string, opts Options) int {
