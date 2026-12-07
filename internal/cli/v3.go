@@ -252,6 +252,8 @@ func runSandbox(ctx context.Context, args []string, opts Options) int {
 			return runSandboxRecreate(ctx, args[1:], opts)
 		case "force-recreate":
 			return runSandboxForceRecreate(ctx, args[1:], opts)
+		case "list":
+			return runSandboxList(ctx, args[1:], opts)
 		}
 	}
 	fs := flag.NewFlagSet("sandbox", flag.ContinueOnError)

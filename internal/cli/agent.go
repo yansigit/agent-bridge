@@ -29,6 +29,8 @@ func printAgentUsage(w io.Writer) {
 	fmt.Fprintln(w, "      Get or set the local default (main) agent for an account in ~/.config/grokbot-go/config.json.")
 	fmt.Fprintln(w, "  sessions <name-or-id> [--json]")
 	fmt.Fprintln(w, "      List sessions for an agent via ListGrokBotAgentSessions.")
+	fmt.Fprintln(w, "  message <from-bot> --to <agent-id> (--text <text> | --stdin) [--message-id <id>] [--json]")
+	fmt.Fprintln(w, "      Send an agent-to-agent message via SendGrokBotAgentMessage.")
 	fmt.Fprintln(w, "  visibility <bot> --value <enum> [--json]")
 	fmt.Fprintln(w, "      Set agent visibility via SetGrokBotAgentVisibility (0..2 or owner/team/unspecified).")
 	fmt.Fprintln(w)
@@ -86,6 +88,8 @@ func runAgent(ctx context.Context, args []string, opts Options) int {
 		return runAgentMain(args[1:], opts)
 	case "sessions":
 		return runAgentSessions(ctx, args[1:], opts)
+	case "message":
+		return runAgentMessage(ctx, args[1:], opts)
 	case "visibility":
 		return runAgentVisibility(ctx, args[1:], opts)
 	default:
