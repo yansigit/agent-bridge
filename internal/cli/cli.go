@@ -316,7 +316,7 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  feedback <subcommand>         Vote on bot messages (vote)")
 	fmt.Fprintln(w, "  presence <subcommand>         Report this CLI as a viewing client (report; not automatic)")
 	fmt.Fprintln(w, "  user <subcommand>             Update account name and inspect the privacy mode (set-name, privacy)")
-	fmt.Fprintln(w, "  mcp <subcommand>              List, read, and write MCP config and check HTTP MCP status (servers, config, plugin-config, check)")
+	fmt.Fprintln(w, "  mcp <subcommand>              List, read, and write MCP config, check HTTP MCP status, and manage MCP OAuth (servers, config, plugin-config, check, oauth)")
 }
 
 func runAccounts(args []string, opts Options) int {
