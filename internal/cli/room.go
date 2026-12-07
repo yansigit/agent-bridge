@@ -87,6 +87,9 @@ func printRoomUsage(w io.Writer) {
 	fmt.Fprintln(w, "  list [--include-team] [--json]           List rooms (via ListGrokBotAgents kind=ROOM)")
 	fmt.Fprintln(w, "  send <room-id-or-name> <message>         Send a user message to a room")
 	fmt.Fprintln(w, "  thread <room-id-or-name>                 Print recent messages in a room's thread")
+	fmt.Fprintln(w, "  turn request (--file <json> | --stdin) [--json]   Request a room member turn")
+	fmt.Fprintln(w, "  turn cancel --nonce <n> --member <agent-id> [--reason <text>] [--json]   Cancel a room member turn")
+	fmt.Fprintln(w, "  turn deliver (--file <json> | --stdin) [--json]   Deliver a room member turn result")
 }
 
 func runRoom(ctx context.Context, args []string, opts Options) int {
@@ -106,6 +109,8 @@ func runRoom(ctx context.Context, args []string, opts Options) int {
 		return runRoomSend(ctx, args[1:], opts)
 	case "thread":
 		return runRoomThread(ctx, args[1:], opts)
+	case "turn":
+		return runRoomTurn(ctx, args[1:], opts)
 	case "cancel":
 		fmt.Fprintln(opts.stderr(), "room cancel is not supported: CancelGrokBotRoomMemberTurn requires an internal turn nonce not exposed by list/transcript/watch RPCs")
 		return 2
