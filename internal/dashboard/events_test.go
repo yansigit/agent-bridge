@@ -65,7 +65,7 @@ func TestAggregatedUsageEventsRequestMarshal(t *testing.T) {
 
 	start := int64(1000)
 	end := int64(2000)
-	got := AggregatedUsageEventsRequest{TeamID: 3, StartDateMs: &start, EndDateMs: &end}.MarshalProto()
+	got := AggregatedUsageEventsRequest{TeamID: 3, StartDate: &start, EndDate: &end}.MarshalProto()
 	if want := []byte{0x08, 0x03, 0x10, 0xe8, 0x07, 0x18, 0xd0, 0x0f}; string(got) != string(want) {
 		t.Fatalf("team 3 + dates = %x, want %x", got, want)
 	}
@@ -78,7 +78,7 @@ func TestAggregatedUsageEventsRequestMarshal(t *testing.T) {
 
 	zeroStart := int64(0)
 	zeroUser := int32(0)
-	got = AggregatedUsageEventsRequest{StartDateMs: &zeroStart, UserID: &zeroUser}.MarshalProto()
+	got = AggregatedUsageEventsRequest{StartDate: &zeroStart, UserID: &zeroUser}.MarshalProto()
 	if want := []byte{0x10, 0x00, 0x20, 0x00}; string(got) != string(want) {
 		t.Fatalf("zero optionals = %x, want %x (optional fields emitted even when zero)", got, want)
 	}

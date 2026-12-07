@@ -10,23 +10,24 @@ import (
 // aiserver.v1.GetAggregatedUsageEventsRequest. team_id is proto3
 // non-optional and omitted when zero; start_date, end_date and user_id are
 // optional and emitted whenever their pointer is non-nil, even when the
-// value is zero.
+// value is zero. StartDate and EndDate are epoch milliseconds, as the server
+// expects.
 type AggregatedUsageEventsRequest struct {
-	TeamID      int32
-	StartDateMs *int64
-	EndDateMs   *int64
-	UserID      *int32
+	TeamID    int32
+	StartDate *int64
+	EndDate   *int64
+	UserID    *int32
 }
 
 // MarshalProto serializes AggregatedUsageEventsRequest in proto3 wire format.
 func (r AggregatedUsageEventsRequest) MarshalProto() []byte {
 	var b []byte
 	b = wire.AppendInt64Field(b, 1, int64(r.TeamID))
-	if r.StartDateMs != nil {
-		b = wire.AppendOptionalInt64Field(b, 2, *r.StartDateMs)
+	if r.StartDate != nil {
+		b = wire.AppendOptionalInt64Field(b, 2, *r.StartDate)
 	}
-	if r.EndDateMs != nil {
-		b = wire.AppendOptionalInt64Field(b, 3, *r.EndDateMs)
+	if r.EndDate != nil {
+		b = wire.AppendOptionalInt64Field(b, 3, *r.EndDate)
 	}
 	if r.UserID != nil {
 		b = wire.AppendOptionalInt64Field(b, 4, int64(*r.UserID))

@@ -107,6 +107,13 @@ func runUsageSand(ctx context.Context, args []string, opts Options) int {
 	fmt.Fprintf(out, "has_available_usage: %t\n", status.HasAvailableUsage)
 	fmt.Fprintf(out, "has_non_zero_included_limit: %t\n", status.HasNonZeroIncludedLimit)
 	fmt.Fprintf(out, "available_banked_reset_count: %d\n", status.AvailableBankedResetCount)
+	fmt.Fprintf(out, "upgrade_recommendations: %d\n", len(status.UpgradeRecommendations))
+	if ods := status.OnDemandSettings; ods != nil {
+		visible, _ := ods["visible"].(bool)
+		eligible, _ := ods["eligible"].(bool)
+		enabled, _ := ods["enabled"].(bool)
+		fmt.Fprintf(out, "on_demand_settings: visible=%t eligible=%t enabled=%t\n", visible, eligible, enabled)
+	}
 	return 0
 }
 
@@ -295,7 +302,7 @@ func runUsageEvents(ctx context.Context, args []string, opts Options) int {
 			return 2
 		}
 		v := fromTime.UnixMilli()
-		req.StartDateMs = &v
+		req.StartDate = &v
 	}
 	if *toFlag != "" {
 		toTime, err := time.Parse(time.RFC3339, *toFlag)
@@ -304,7 +311,7 @@ func runUsageEvents(ctx context.Context, args []string, opts Options) int {
 			return 2
 		}
 		v := toTime.UnixMilli()
-		req.EndDateMs = &v
+		req.EndDate = &v
 	}
 	req.TeamID = int32(*teamIDFlag)
 

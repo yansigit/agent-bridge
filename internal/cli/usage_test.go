@@ -25,6 +25,23 @@ const (
 	usageSandTrialExpirySec = 1760179200
 )
 
+func buildUsageSandRecommendation(disabled bool, supportingText, kind string) []byte {
+	var b []byte
+	b = wire.AppendOptionalBoolField(b, 2, disabled)
+	b = wire.AppendStringField(b, 3, supportingText)
+	b = wire.AppendStringField(b, 4, kind)
+	return b
+}
+
+func buildUsageSandOnDemandSettings() []byte {
+	var b []byte
+	b = wire.AppendBoolField(b, 1, true)
+	b = wire.AppendBoolField(b, 2, true)
+	b = wire.AppendBoolField(b, 3, true)
+	b = wire.AppendStringField(b, 4, "https://example.com/on-demand")
+	return b
+}
+
 func buildUsageSandFixture() []byte {
 	var b []byte
 	b = wire.AppendTimestampField(b, 1, wire.Timestamp{Seconds: usageSandPeriodStartSec})
@@ -35,10 +52,12 @@ func buildUsageSandFixture() []byte {
 	b = wire.AppendBoolField(b, 6, true)
 	b = wire.AppendBoolField(b, 7, true)
 	b = wire.AppendBoolField(b, 8, true)
+	b = wire.AppendBytesField(b, 9, buildUsageSandRecommendation(true, "Upgrade now", "upgrade"))
 	b = wire.AppendTimestampField(b, 10, wire.Timestamp{Seconds: usageSandTrialExpirySec})
 	b = wire.AppendBoolField(b, 11, true)
-	b = wire.AppendBytesField(b, 12, []byte{0x12, 0x01, 'a'})
-	b = wire.AppendBytesField(b, 12, []byte{0x12, 0x01, 'b'})
+	b = wire.AppendBytesField(b, 12, buildUsageSandRecommendation(true, "Upgrade now", "upgrade"))
+	b = wire.AppendBytesField(b, 12, buildUsageSandRecommendation(false, "Switch model", "switch_model"))
+	b = wire.AppendBytesField(b, 13, buildUsageSandOnDemandSettings())
 	b = wire.AppendStringField(b, 14, "super_grok")
 	b = wire.AppendStringField(b, 15, "Super Grok")
 	b = wire.AppendBoolField(b, 16, true)
@@ -94,6 +113,8 @@ func TestCLIUsageSand(t *testing.T) {
 		"has_available_usage: true",
 		"has_non_zero_included_limit: true",
 		"available_banked_reset_count: 3",
+		"upgrade_recommendations: 2",
+		"on_demand_settings: visible=true eligible=true enabled=true",
 		"next_reset: " + resetLocal,
 	} {
 		if !strings.Contains(txt, want) {
@@ -131,8 +152,26 @@ func TestCLIUsageSand(t *testing.T) {
 	if back.IncludedUsageSuperGrokPlan != "super_grok" || back.GrokPlanLabel != "Super Grok" || back.CursorPlanName != "pro" {
 		t.Fatalf("unexpected plan fields: %+v", back)
 	}
-	if back.UpgradeRecommendationCount != 2 {
-		t.Fatalf("UpgradeRecommendationCount = %d, want 2", back.UpgradeRecommendationCount)
+	if back.UpgradeRecommendation == nil || back.UpgradeRecommendation["kind"] != "upgrade" {
+		t.Fatalf("UpgradeRecommendation = %#v", back.UpgradeRecommendation)
+	}
+	if len(back.UpgradeRecommendations) != 2 {
+		t.Fatalf("UpgradeRecommendations = %d, want 2", len(back.UpgradeRecommendations))
+	}
+	if back.UpgradeRecommendations[0]["disabled"] != true ||
+		back.UpgradeRecommendations[0]["supporting_text"] != "Upgrade now" ||
+		back.UpgradeRecommendations[0]["kind"] != "upgrade" {
+		t.Fatalf("UpgradeRecommendations[0] = %#v", back.UpgradeRecommendations[0])
+	}
+	if back.UpgradeRecommendations[1]["disabled"] != false ||
+		back.UpgradeRecommendations[1]["supporting_text"] != "Switch model" ||
+		back.UpgradeRecommendations[1]["kind"] != "switch_model" {
+		t.Fatalf("UpgradeRecommendations[1] = %#v", back.UpgradeRecommendations[1])
+	}
+	if back.OnDemandSettings == nil || back.OnDemandSettings["visible"] != true ||
+		back.OnDemandSettings["eligible"] != true || back.OnDemandSettings["enabled"] != true ||
+		back.OnDemandSettings["dashboard_url"] != "https://example.com/on-demand" {
+		t.Fatalf("OnDemandSettings = %#v", back.OnDemandSettings)
 	}
 }
 
